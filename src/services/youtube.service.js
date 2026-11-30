@@ -401,8 +401,8 @@ export async function searchSoundtrackPlaylists(games) {
           const snippet = item?.snippet || {};
           const playlistId = item?.id?.playlistId;
           const normalizedTitle = normalizePlaylistMatch(snippet.title);
-          const titleMatchesGame =
-            normalizedTitle === gameTitle || ` ${normalizedTitle} `.includes(` ${gameTitle} `);
+          // Album titles commonly append labels such as "Original Soundtrack" to the game name.
+          const titleMatchesGame = normalizedTitle.includes(gameTitle);
           if (
             !playlistId ||
             seenPlaylistIds.has(playlistId) ||
