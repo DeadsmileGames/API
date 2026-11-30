@@ -295,70 +295,47 @@ const SOUNDTRACK_CACHE_MS = 20 * 60 * 1000;
 const soundtrackCache = new Map();
 const OFFICIAL_SOUNDTRACK_CHANNEL_ID = "UCXOFvh5KY2lvou7C3Z6pKlg";
 
-export async function searchSoundtrackVideos(language = "en") {
-  const locale = normalizeLanguage(language);
-  const cached = soundtrackCache.get(locale);
-  if (cached && cached.expires > Date.now()) {
-    const details = await fetchDetails(cached.items.map((item) => item.id), locale);
-    return cached.items.map((item) => {
-      const detail = details.get(item.id);
-      if (!detail) return item;
-      return {
-        ...item,
-        state: detail.state || "none",
-        startsAt: detail.startsAt || null,
-        actualStartedAt: detail.actualStartedAt || null,
-      };
+function normalizePlaylistMatch(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+async function fetchPlaylistItems(playlistId) {
+  const videos = [];
+  let pageToken = "";
+
+  do {
+    const params = new URLSearchParams({
+      part: "snippet,contentDetails",
+      playlistId,
+      maxResults: "50",
+      key: env.youtubeApiKey,
     });
-  }
+    if (pageToken) params.set("pageToken", pageToken);
 
-  if (!env.youtubeApiKey) {
-    soundtrackCache.set(locale, { expires: Date.now() + SOUNDTRACK_CACHE_MS, items: [] });
-    return [];
-  }
-
-  const channelId = OFFICIAL_SOUNDTRACK_CHANNEL_ID;
-  if (!channelId) {
-    soundtrackCache.set(locale, { expires: Date.now() + SOUNDTRACK_CACHE_MS, items: [] });
-    return [];
-  }
-
-  const params = new URLSearchParams({
-    part: "snippet",
-    q: "soundtrack",
-    type: "video",
-    channelId,
-    maxResults: "50",
-    order: "relevance",
-    hl: locale,
-    relevanceLanguage: locale === "pt-BR" ? "pt" : locale,
-    key: env.youtubeApiKey,
-  });
-
-  let data;
-  try {
     const response = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?${params}`,
+      \`https://www.googleapis.com/youtube/v3/playlistItems?\${params}\`,
       { signal: AbortSignal.timeout(8_000) },
     );
     if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
-    data = await response.json();
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError(503, "YOUTUBE_UNAVAILABLE");
-  }
 
-  const searchItems = (Array.isArray(data?.items) ? data.items : [])
-    .map((item) => {
+    const data = await response.json();
+    for (const item of Array.isArray(data?.items) ? data.items : []) {
       const snippet = item?.snippet || {};
-      const id = item?.id?.videoId;
+      const id = item?.contentDetails?.videoId || snippet.resourceId?.videoId;
+      if (!id || ["Private video", "Deleted video"].includes(snippet.title)) continue;
       const thumbnails = snippet.thumbnails || {};
-      return {
-        id: typeof id === "string" ? id : "",
-        channelId: typeof snippet.channelId === "string" ? snippet.channelId : "",
+      videos.push({
+        id,
+        playlistId,
         title: typeof snippet.title === "string" ? snippet.title : "",
         description: typeof snippet.description === "string" ? snippet.description : "",
-        channelTitle: typeof snippet.channelTitle === "string" ? snippet.channelTitle : "",
+        channelId: snippet.videoOwnerChannelId || snippet.channelId || OFFICIAL_SOUNDTRACK_CHANNEL_ID,
+        channelTitle: snippet.videoOwnerChannelTitle || snippet.channelTitle || "",
         publishedAt: snippet.publishedAt || null,
         thumbnail:
           thumbnails.maxres?.url ||
@@ -367,32 +344,107 @@ export async function searchSoundtrackVideos(language = "en") {
           thumbnails.medium?.url ||
           thumbnails.default?.url ||
           null,
-        watchUrl: typeof id === "string"
-          ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`
-          : null,
-      };
-    })
-    .filter((item) => item.id && item.watchUrl && item.channelId === channelId && /\bsoundtracks?\b/i.test(item.title));
+        watchUrl: \`https://www.youtube.com/watch?v=\${encodeURIComponent(id)}\`,
+        state: "none",
+        startsAt: null,
+        actualStartedAt: null,
+      });
+    }
+    pageToken = data?.nextPageToken || "";
+  } while (pageToken);
 
-  const fullDetails = await fetchDetails(searchItems.map((item) => item.id), locale);
-  const items = searchItems
-    .map((item) => {
-      const details = fullDetails.get(item.id);
-      return {
-        ...item,
-        description: details?.description || item.description,
-        thumbnail: details?.thumbnail || item.thumbnail,
-        publishedAt: details?.publishedAt || item.publishedAt,
-        state: details?.state || "none",
-        startsAt: details?.startsAt || null,
-        actualStartedAt: details?.actualStartedAt || null,
-      };
-    })
-    .filter((item) => /\bsoundtracks?\b/i.test(item.title));
+  return videos;
+}
 
-  soundtrackCache.set(locale, {
+export async function searchSoundtrackPlaylists(games, language = "en") {
+  const locale = normalizeLanguage(language);
+  const gameKey = (Array.isArray(games) ? games : [])
+    .map((game) => \`\${game.id}:\${game.title}\`)
+    .sort()
+    .join("|");
+  const cacheKey = \`\${locale}:\${gameKey}\`;
+  const cached = soundtrackCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cached.playlists;
+
+  if (!env.youtubeApiKey || !Array.isArray(games) || !games.length) {
+    soundtrackCache.set(cacheKey, { expires: Date.now() + SOUNDTRACK_CACHE_MS, playlists: [] });
+    return [];
+  }
+
+  const playlists = [];
+  const seenPlaylistIds = new Set();
+
+  try {
+    for (const game of games) {
+      const gameTitle = normalizePlaylistMatch(game.title);
+      if (!gameTitle) continue;
+
+      let pageToken = "";
+      do {
+        const params = new URLSearchParams({
+          part: "snippet",
+          q: game.title,
+          type: "playlist",
+          channelId: OFFICIAL_SOUNDTRACK_CHANNEL_ID,
+          maxResults: "50",
+          order: "relevance",
+          hl: locale,
+          relevanceLanguage: locale === "pt-BR" ? "pt" : locale,
+          key: env.youtubeApiKey,
+        });
+        if (pageToken) params.set("pageToken", pageToken);
+
+        const response = await fetch(
+          \`https://www.googleapis.com/youtube/v3/search?\${params}\`,
+          { signal: AbortSignal.timeout(8_000) },
+        );
+        if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
+
+        const data = await response.json();
+        for (const item of Array.isArray(data?.items) ? data.items : []) {
+          const snippet = item?.snippet || {};
+          const playlistId = item?.id?.playlistId;
+          const normalizedTitle = normalizePlaylistMatch(snippet.title);
+          const titleMatchesGame =
+            normalizedTitle === gameTitle || \` \${normalizedTitle} \`.includes(\` \${gameTitle} \`);
+          if (
+            !playlistId ||
+            seenPlaylistIds.has(playlistId) ||
+            snippet.channelId !== OFFICIAL_SOUNDTRACK_CHANNEL_ID ||
+            !titleMatchesGame
+          ) continue;
+
+          seenPlaylistIds.add(playlistId);
+          const videos = await fetchPlaylistItems(playlistId);
+          if (!videos.length) continue;
+
+          const thumbnails = snippet.thumbnails || {};
+          playlists.push({
+            id: playlistId,
+            title: typeof snippet.title === "string" ? snippet.title : game.title,
+            description: typeof snippet.description === "string" ? snippet.description : "",
+            gameId: game.id,
+            thumbnail:
+              thumbnails.maxres?.url ||
+              thumbnails.standard?.url ||
+              thumbnails.high?.url ||
+              thumbnails.medium?.url ||
+              thumbnails.default?.url ||
+              null,
+            videos,
+          });
+        }
+        pageToken = data?.nextPageToken || "";
+      } while (pageToken);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(503, "YOUTUBE_UNAVAILABLE");
+  }
+
+  soundtrackCache.set(cacheKey, {
     expires: Date.now() + SOUNDTRACK_CACHE_MS,
-    items,
+    playlists,
   });
-  return items;
+  return playlists;
 }
