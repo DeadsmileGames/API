@@ -291,7 +291,7 @@ export async function findPremiere(videos, language = "en") {
 }
 
 
-const SOUNDTRACK_CACHE_MS = 20 * 60 * 1000;
+const SOUNDTRACK_CACHE_MS = 6 * 60 * 60 * 1000;
 const soundtrackCache = new Map();
 const OFFICIAL_SOUNDTRACK_CHANNEL_ID = "UCXOFvh5KY2lvou7C3Z6pKlg";
 
@@ -356,81 +356,89 @@ async function fetchPlaylistItems(playlistId) {
   return videos;
 }
 
-export async function searchSoundtrackPlaylists(games, language = "en") {
-  const locale = normalizeLanguage(language);
+export async function searchSoundtrackPlaylists(games) {
   const gameKey = (Array.isArray(games) ? games : [])
     .map((game) => `${game.id}:${game.title}`)
     .sort()
     .join("|");
-  const cacheKey = `${locale}:${gameKey}`;
-  const cached = soundtrackCache.get(cacheKey);
+  const cached = soundtrackCache.get(gameKey);
   if (cached && cached.expires > Date.now()) return cached.playlists;
 
   if (!env.youtubeApiKey || !Array.isArray(games) || !games.length) {
-    soundtrackCache.set(cacheKey, { expires: Date.now() + SOUNDTRACK_CACHE_MS, playlists: [] });
+    soundtrackCache.set(gameKey, { expires: Date.now() + SOUNDTRACK_CACHE_MS, playlists: [] });
     return [];
   }
 
-  const normalizedGames = games
-    .map((game) => ({ game, title: normalizePlaylistMatch(game.title) }))
-    .filter(({ title }) => title)
-    .sort((a, b) => b.title.length - a.title.length);
   const playlists = [];
-  let pageToken = "";
+  const seenPlaylistIds = new Set();
 
   try {
-    do {
-      const params = new URLSearchParams({
-        part: "snippet,contentDetails",
-        channelId: OFFICIAL_SOUNDTRACK_CHANNEL_ID,
-        maxResults: "50",
-        hl: locale,
-        key: env.youtubeApiKey,
-      });
-      if (pageToken) params.set("pageToken", pageToken);
+    for (const game of games) {
+      const gameTitle = normalizePlaylistMatch(game.title);
+      if (!gameTitle) continue;
 
-      const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlists?${params}`,
-        { signal: AbortSignal.timeout(8_000) },
-      );
-      if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
-
-      const data = await response.json();
-      for (const item of Array.isArray(data?.items) ? data.items : []) {
-        const snippet = item?.snippet || {};
-        const normalizedTitle = normalizePlaylistMatch(snippet.title);
-        const match = normalizedGames.find(({ title }) =>
-          normalizedTitle === title || ` ${normalizedTitle} `.includes(` ${title} `),
-        );
-        if (!match || !item.id) continue;
-
-        const videos = await fetchPlaylistItems(item.id);
-        if (!videos.length) continue;
-
-        const thumbnails = snippet.thumbnails || {};
-        playlists.push({
-          id: item.id,
-          title: typeof snippet.title === "string" ? snippet.title : match.game.title,
-          description: typeof snippet.description === "string" ? snippet.description : "",
-          gameId: match.game.id,
-          thumbnail:
-            thumbnails.maxres?.url ||
-            thumbnails.standard?.url ||
-            thumbnails.high?.url ||
-            thumbnails.medium?.url ||
-            thumbnails.default?.url ||
-            null,
-          videos,
+      let pageToken = "";
+      do {
+        const params = new URLSearchParams({
+          part: "snippet",
+          q: game.title,
+          type: "playlist",
+          channelId: OFFICIAL_SOUNDTRACK_CHANNEL_ID,
+          maxResults: "50",
+          order: "relevance",
+          key: env.youtubeApiKey,
         });
-      }
-      pageToken = data?.nextPageToken || "";
-    } while (pageToken);
+        if (pageToken) params.set("pageToken", pageToken);
+
+        const response = await fetch(
+          `https://www.googleapis.com/youtube/v3/search?${params}`,
+          { signal: AbortSignal.timeout(8_000) },
+        );
+        if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
+
+        const data = await response.json();
+        for (const item of Array.isArray(data?.items) ? data.items : []) {
+          const snippet = item?.snippet || {};
+          const playlistId = item?.id?.playlistId;
+          const normalizedTitle = normalizePlaylistMatch(snippet.title);
+          const titleMatchesGame =
+            normalizedTitle === gameTitle || ` ${normalizedTitle} `.includes(` ${gameTitle} `);
+          if (
+            !playlistId ||
+            seenPlaylistIds.has(playlistId) ||
+            snippet.channelId !== OFFICIAL_SOUNDTRACK_CHANNEL_ID ||
+            !titleMatchesGame
+          ) continue;
+
+          seenPlaylistIds.add(playlistId);
+          const videos = await fetchPlaylistItems(playlistId);
+          if (!videos.length) continue;
+
+          const thumbnails = snippet.thumbnails || {};
+          playlists.push({
+            id: playlistId,
+            title: typeof snippet.title === "string" ? snippet.title : game.title,
+            description: typeof snippet.description === "string" ? snippet.description : "",
+            gameId: game.id,
+            thumbnail:
+              thumbnails.maxres?.url ||
+              thumbnails.standard?.url ||
+              thumbnails.high?.url ||
+              thumbnails.medium?.url ||
+              thumbnails.default?.url ||
+              null,
+            videos,
+          });
+        }
+        pageToken = data?.nextPageToken || "";
+      } while (pageToken);
+    }
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError(503, "YOUTUBE_UNAVAILABLE");
   }
 
-  soundtrackCache.set(cacheKey, {
+  soundtrackCache.set(gameKey, {
     expires: Date.now() + SOUNDTRACK_CACHE_MS,
     playlists,
   });
