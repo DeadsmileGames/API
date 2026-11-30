@@ -371,72 +371,60 @@ export async function searchSoundtrackPlaylists(games, language = "en") {
     return [];
   }
 
+  const normalizedGames = games
+    .map((game) => ({ game, title: normalizePlaylistMatch(game.title) }))
+    .filter(({ title }) => title)
+    .sort((a, b) => b.title.length - a.title.length);
   const playlists = [];
-  const seenPlaylistIds = new Set();
+  let pageToken = "";
 
   try {
-    for (const game of games) {
-      const gameTitle = normalizePlaylistMatch(game.title);
-      if (!gameTitle) continue;
+    do {
+      const params = new URLSearchParams({
+        part: "snippet,contentDetails",
+        channelId: OFFICIAL_SOUNDTRACK_CHANNEL_ID,
+        maxResults: "50",
+        hl: locale,
+        key: env.youtubeApiKey,
+      });
+      if (pageToken) params.set("pageToken", pageToken);
 
-      let pageToken = "";
-      do {
-        const params = new URLSearchParams({
-          part: "snippet",
-          q: game.title,
-          type: "playlist",
-          channelId: OFFICIAL_SOUNDTRACK_CHANNEL_ID,
-          maxResults: "50",
-          order: "relevance",
-          hl: locale,
-          relevanceLanguage: locale === "pt-BR" ? "pt" : locale,
-          key: env.youtubeApiKey,
-        });
-        if (pageToken) params.set("pageToken", pageToken);
+      const response = await fetch(
+        \`https://www.googleapis.com/youtube/v3/playlists?\${params}\`,
+        { signal: AbortSignal.timeout(8_000) },
+      );
+      if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
 
-        const response = await fetch(
-          \`https://www.googleapis.com/youtube/v3/search?\${params}\`,
-          { signal: AbortSignal.timeout(8_000) },
+      const data = await response.json();
+      for (const item of Array.isArray(data?.items) ? data.items : []) {
+        const snippet = item?.snippet || {};
+        const normalizedTitle = normalizePlaylistMatch(snippet.title);
+        const match = normalizedGames.find(({ title }) =>
+          normalizedTitle === title || \` \${normalizedTitle} \`.includes(\` \${title} \`),
         );
-        if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
+        if (!match || !item.id) continue;
 
-        const data = await response.json();
-        for (const item of Array.isArray(data?.items) ? data.items : []) {
-          const snippet = item?.snippet || {};
-          const playlistId = item?.id?.playlistId;
-          const normalizedTitle = normalizePlaylistMatch(snippet.title);
-          const titleMatchesGame =
-            normalizedTitle === gameTitle || \` \${normalizedTitle} \`.includes(\` \${gameTitle} \`);
-          if (
-            !playlistId ||
-            seenPlaylistIds.has(playlistId) ||
-            snippet.channelId !== OFFICIAL_SOUNDTRACK_CHANNEL_ID ||
-            !titleMatchesGame
-          ) continue;
+        const videos = await fetchPlaylistItems(item.id);
+        if (!videos.length) continue;
 
-          seenPlaylistIds.add(playlistId);
-          const videos = await fetchPlaylistItems(playlistId);
-          if (!videos.length) continue;
-
-          const thumbnails = snippet.thumbnails || {};
-          playlists.push({
-            id: playlistId,
-            title: typeof snippet.title === "string" ? snippet.title : game.title,
-            description: typeof snippet.description === "string" ? snippet.description : "",
-            gameId: game.id,
-            thumbnail:
-              thumbnails.maxres?.url ||
-              thumbnails.standard?.url ||
-              thumbnails.high?.url ||
-              thumbnails.medium?.url ||
-              thumbnails.default?.url ||
-              null,
-            videos,
-          });
-        }
-        pageToken = data?.nextPageToken || "";
-      } while (pageToken);
-    }
+        const thumbnails = snippet.thumbnails || {};
+        playlists.push({
+          id: item.id,
+          title: typeof snippet.title === "string" ? snippet.title : match.game.title,
+          description: typeof snippet.description === "string" ? snippet.description : "",
+          gameId: match.game.id,
+          thumbnail:
+            thumbnails.maxres?.url ||
+            thumbnails.standard?.url ||
+            thumbnails.high?.url ||
+            thumbnails.medium?.url ||
+            thumbnails.default?.url ||
+            null,
+          videos,
+        });
+      }
+      pageToken = data?.nextPageToken || "";
+    } while (pageToken);
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError(503, "YOUTUBE_UNAVAILABLE");
