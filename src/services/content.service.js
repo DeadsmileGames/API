@@ -10,7 +10,7 @@ import {
   listGameScreenshots,
   listSoundtrackGames,
 } from "../repositories/content.repository.js";
-import { findPremiere, getYoutubeDetails, getYoutubeDetailsForVideos, getYoutubeLiveChat, searchSoundtrackVideos } from "./youtube.service.js";
+import { findPremiere, getYoutubeDetails, getYoutubeDetailsForVideos, getYoutubeLiveChat, searchSoundtrackPlaylists } from "./youtube.service.js";
 
 export async function getNews(query) {
   return listNews(query);
@@ -75,37 +75,15 @@ export async function getDownloads() {
 
 export async function getProducts() {
   return listProducts();
-}
-
-
-function normalizeSoundtrackMatch(value) {
-  return String(value || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function soundtrackMentionsGame(video, game) {
-  const gameTitle = normalizeSoundtrackMatch(game.title);
-  if (!gameTitle) return false;
-  return [video.title, video.description].some((value) => {
-    const text = ` ${normalizeSoundtrackMatch(value)} `;
-    return text.includes(` ${gameTitle} `);
-  });
-}
-
-export async function getSoundtracks(language = "en") {
-  const videos = await searchSoundtrackVideos(language);
-  if (!videos.length) return { groups: [], total: 0 };
-
+}export async function getSoundtracks(language = "en") {
   const games = await listSoundtrackGames();
+  if (!games.length) return { groups: [], total: 0 };
+
+  const playlists = await searchSoundtrackPlaylists(games, language);
   const groups = new Map();
 
-  for (const video of videos) {
-    if (!/\bsoundtracks?\b/i.test(video.title || "")) continue;
-    const game = games.find((candidate) => soundtrackMentionsGame(video, candidate));
+  for (const playlist of playlists) {
+    const game = games.find((candidate) => String(candidate.id) === String(playlist.gameId));
     if (!game) continue;
 
     if (!groups.has(String(game.id))) {
@@ -114,18 +92,27 @@ export async function getSoundtracks(language = "en") {
         title: game.title,
         slug: game.slug,
         coverImage: game.cover_image || game.hero_image || null,
+        albumTitle: playlist.title,
+        albums: [],
         videos: [],
       });
     }
-    groups.get(String(game.id)).videos.push(video);
+
+    const group = groups.get(String(game.id));
+    group.albums.push({
+      id: playlist.id,
+      title: playlist.title,
+      description: playlist.description,
+      thumbnail: playlist.thumbnail,
+      trackCount: playlist.videos.length,
+    });
+    group.videos.push(...playlist.videos);
   }
 
   const items = [...groups.values()]
     .map((group) => ({
       ...group,
-      videos: group.videos.sort(
-        (a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0),
-      ),
+      videos: group.videos,
     }))
     .sort((a, b) => b.videos.length - a.videos.length || a.title.localeCompare(b.title));
 
