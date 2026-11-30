@@ -318,7 +318,7 @@ async function fetchPlaylistItems(playlistId) {
     if (pageToken) params.set("pageToken", pageToken);
 
     const response = await fetch(
-      \`https://www.googleapis.com/youtube/v3/playlistItems?\${params}\`,
+      `https://www.googleapis.com/youtube/v3/playlistItems?${params}`,
       { signal: AbortSignal.timeout(8_000) },
     );
     if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
@@ -344,7 +344,7 @@ async function fetchPlaylistItems(playlistId) {
           thumbnails.medium?.url ||
           thumbnails.default?.url ||
           null,
-        watchUrl: \`https://www.youtube.com/watch?v=\${encodeURIComponent(id)}\`,
+        watchUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
         state: "none",
         startsAt: null,
         actualStartedAt: null,
@@ -359,10 +359,10 @@ async function fetchPlaylistItems(playlistId) {
 export async function searchSoundtrackPlaylists(games, language = "en") {
   const locale = normalizeLanguage(language);
   const gameKey = (Array.isArray(games) ? games : [])
-    .map((game) => \`\${game.id}:\${game.title}\`)
+    .map((game) => `${game.id}:${game.title}`)
     .sort()
     .join("|");
-  const cacheKey = \`\${locale}:\${gameKey}\`;
+  const cacheKey = `${locale}:${gameKey}`;
   const cached = soundtrackCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cached.playlists;
 
@@ -390,7 +390,7 @@ export async function searchSoundtrackPlaylists(games, language = "en") {
       if (pageToken) params.set("pageToken", pageToken);
 
       const response = await fetch(
-        \`https://www.googleapis.com/youtube/v3/playlists?\${params}\`,
+        `https://www.googleapis.com/youtube/v3/playlists?${params}`,
         { signal: AbortSignal.timeout(8_000) },
       );
       if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
@@ -400,7 +400,7 @@ export async function searchSoundtrackPlaylists(games, language = "en") {
         const snippet = item?.snippet || {};
         const normalizedTitle = normalizePlaylistMatch(snippet.title);
         const match = normalizedGames.find(({ title }) =>
-          normalizedTitle === title || \` \${normalizedTitle} \`.includes(\` \${title} \`),
+          normalizedTitle === title || ` ${normalizedTitle} `.includes(` ${title} `),
         );
         if (!match || !item.id) continue;
 
