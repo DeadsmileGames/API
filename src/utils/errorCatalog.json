@@ -176,8 +176,7 @@
     "PREORDER_NOT_ENDED": "This pre-order has not ended yet.",
     "PREORDER_CODE_ALREADY_REDEEMED": "This reward code has already been redeemed by another account.",
     "ACCOUNT_AGE_RESTRICTED": "The date of birth provided does not meet the minimum age requirement to create an account.",
-    "LEGAL_ACCEPTANCE_REQUIRED": "Please review and accept the current Terms of Service and Privacy Policy to continue.",
-    "PAGE_UNAVAILABLE": "Oops… we’re still working on this area."
+    "LEGAL_ACCEPTANCE_REQUIRED": "Please review and accept the current Terms of Service and Privacy Policy to continue."
   },
   "pt-BR": {
     "INTERNAL_ERROR": "Algo deu errado. Tente novamente mais tarde.",
@@ -356,8 +355,7 @@
     "PREORDER_NOT_ENDED": "Esta pré-venda ainda não terminou.",
     "PREORDER_CODE_ALREADY_REDEEMED": "Este código de recompensa já foi resgatado por outra conta.",
     "ACCOUNT_AGE_RESTRICTED": "A data de nascimento informada não atende à idade mínima exigida para criar uma conta.",
-    "LEGAL_ACCEPTANCE_REQUIRED": "Revise e aceite os Termos de Serviço e a Política de Privacidade atuais para continuar.",
-    "PAGE_UNAVAILABLE": "Ops… ainda estamos trabalhando nesta área."
+    "LEGAL_ACCEPTANCE_REQUIRED": "Revise e aceite os Termos de Serviço e a Política de Privacidade atuais para continuar."
   },
   "es": {
     "INTERNAL_ERROR": "Algo salió mal. Inténtalo más tarde.",
@@ -536,7 +534,6 @@
     "PREORDER_NOT_ENDED": "Esta reserva aún no ha terminado.",
     "PREORDER_CODE_ALREADY_REDEEMED": "Otra cuenta ya ha canjeado este código de recompensa.",
     "ACCOUNT_AGE_RESTRICTED": "La fecha de nacimiento indicada no cumple la edad mínima requerida para crear una cuenta.",
-    "LEGAL_ACCEPTANCE_REQUIRED": "Revisa y acepta los Términos del Servicio y la Política de Privacidad actuales para continuar.",
-    "PAGE_UNAVAILABLE": "Vaya… todavía estamos trabajando en esta sección."
+    "LEGAL_ACCEPTANCE_REQUIRED": "Revisa y acepta los Términos del Servicio y la Política de Privacidad actuales para continuar."
   }
 }
