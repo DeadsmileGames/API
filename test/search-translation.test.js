@@ -19,9 +19,6 @@ test("Portuguese and Spanish phrases map to stable English search intents offlin
       ["vagas de emprego", "pt-BR", "careers"],
       ["ofertas de empleo", "es", "careers"],
       ["notas de versão", "pt-BR", "whatsnew"],
-      ["cachorro", "pt-BR", "dog"],
-      ["perro", "es", "dog"],
-      ["ação aventura", "pt-BR", "action adventure"],
     ];
     for (const [query, language, expected] of cases) {
       assert.deepEqual(await expandSearchQueries(query, language), [
@@ -41,6 +38,21 @@ test("ordinary terms keep a canonical and original-language variant", async () =
   assert.deepEqual(await expandSearchQueries("cachorro", "pt-BR"), [
     { query: "cachorro", language: "en" },
     { query: "cachorro", language: "pt-BR" },
+  ]);
+});
+
+test("animal and genre synonyms expand into canonical search terms while retaining the original", async () => {
+  assert.deepEqual(await expandSearchQueries("cachorro", "pt-BR"), [
+    { query: "dog", language: "en" },
+    { query: "cachorro", language: "pt-BR" },
+  ]);
+  assert.deepEqual(await expandSearchQueries("perro", "es"), [
+    { query: "dog", language: "en" },
+    { query: "perro", language: "es" },
+  ]);
+  assert.deepEqual(await expandSearchQueries("ação aventura", "pt-BR"), [
+    { query: "action adventure", language: "en" },
+    { query: "ação aventura", language: "pt-BR" },
   ]);
 });
 
