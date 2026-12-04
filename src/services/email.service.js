@@ -73,3 +73,51 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, locale = 
   });
   return sendTransactionalEmail({ to, subject: copy.subject, text: copy.text, html });
 }
+
+ 
+export async function sendCareerDecisionEmail({ to, username, jobTitle, approved, locale = "en" }) {
+  const language = ["en", "pt-BR", "es"].includes(locale) ? locale : "en";
+  const safeJobTitle = escapeHtml(jobTitle);
+  const safeUsername = escapeHtml(username || "");
+  const copy = {
+    en: {
+      subject: "Regarding your application for: " + jobTitle,
+      heading: "Your application update",
+      intro: "Hello" + (username ? " " + safeUsername : "") + ", thank you for your interest in Deadsmile Games.",
+      sentence: "After reviewing your application, we have decided that you were:",
+      approved: "APPROVED", rejected: "NOT SELECTED",
+      contact: "For questions about this decision, contact us at somiarigames@gmail.com.",
+      footer: "Recruitment communication · Deadsmile Games",
+    },
+    "pt-BR": {
+      subject: "Sobre sua solicitação à vaga: " + jobTitle,
+      heading: "Atualização da sua candidatura",
+      intro: "Olá" + (username ? " " + safeUsername : "") + ", agradecemos seu interesse na Deadsmile Games.",
+      sentence: "Após avaliar sua candidatura, decidimos que você foi:",
+      approved: "APROVADO", rejected: "NÃO SELECIONADO",
+      contact: "Em caso de dúvidas sobre esta decisão, entre em contato: somiarigames@gmail.com.",
+      footer: "Comunicação de recrutamento · Deadsmile Games",
+    },
+    es: {
+      subject: "Sobre tu solicitud para el puesto: " + jobTitle,
+      heading: "Actualización de tu candidatura",
+      intro: "Hola" + (username ? " " + safeUsername : "") + ", gracias por tu interés en Deadsmile Games.",
+      sentence: "Después de revisar tu candidatura, hemos decidido que fuiste:",
+      approved: "APROBADO", rejected: "NO SELECCIONADO",
+      contact: "Si tienes preguntas sobre esta decisión, contáctanos en somiarigames@gmail.com.",
+      footer: "Comunicación de contratación · Deadsmile Games",
+    },
+  }[language];
+  const decision = approved ? copy.approved : copy.rejected;
+  const bodyHtml = `<p style="margin:0 0 12px;color:#b8b8b8;line-height:1.8">${escapeHtml(copy.sentence)}</p>
+    <p style="margin:0 0 18px;color:#f5f1e8;font-size:20px;font-weight:700">${escapeHtml(decision)}</p>
+    <p style="margin:0 0 12px;color:#b8b8b8;line-height:1.8">${safeJobTitle}</p>
+    <p style="margin:0;color:#b8b8b8;line-height:1.8">${escapeHtml(copy.contact)}</p>`;
+  const text = `${copy.intro}\n\n${copy.sentence}\n${decision}\n\n${jobTitle}\n\n${copy.contact}\n\n— Deadsmile Games`;
+  return sendTransactionalEmail({
+    to,
+    subject: copy.subject,
+    text,
+    html: brandedEmail({ heading: copy.heading, intro: copy.intro, bodyHtml, footer: copy.footer }),
+  });
+}
