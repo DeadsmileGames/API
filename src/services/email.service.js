@@ -77,8 +77,8 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, locale = 
  
 export async function sendCareerDecisionEmail({ to, username, jobTitle, approved, locale = "en" }) {
   const language = ["en", "pt-BR", "es"].includes(locale) ? locale : "en";
-  const plainJobTitle = String(jobTitle || "").replace(/[\\r\\n\\t]+/g, " ").trim();
-  const plainUsername = String(username || "").replace(/[\\r\\n\\t]+/g, " ").trim();
+  const plainJobTitle = String(jobTitle || "").replace(/[\r\n\t]+/g, " ").trim();
+  const plainUsername = String(username || "").replace(/[\r\n\t]+/g, " ").trim();
   const safeJobTitle = escapeHtml(plainJobTitle);
   const safeUsername = escapeHtml(plainUsername);
   const subject = "About your application for: " + plainJobTitle;
