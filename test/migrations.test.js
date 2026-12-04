@@ -63,7 +63,7 @@ test("existing database migrates without changing historical checksums or losing
     );
     assert.equal(
       (await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count,
-      30,
+      31,
     );
     assert.equal(
       (
