@@ -81,12 +81,12 @@ export async function sendCareerDecisionEmail({ to, username, jobTitle, approved
   const safeUsername = escapeHtml(username || "");
   const copy = {
     en: {
-      subject: "Regarding your application for: " + jobTitle,
+      subject: "About your application for: " + String(jobTitle || "").replace(/[\r\n]+/g, " ").trim(),
       heading: "Your application update",
       intro: "Hello" + (username ? " " + safeUsername : "") + ", thank you for your interest in Deadsmile Games.",
       sentence: "After reviewing your application, we have decided that you were:",
-      approved: "APPROVED", rejected: "NOT SELECTED",
-      contact: "For questions about this decision, contact us at somiarigames@gmail.com.",
+      approved: "APPROVED", rejected: "REJECTED",
+      contact: "For questions about this decision, contact us at deadsmilegames@gmail.com.",
       footer: "Recruitment communication · Deadsmile Games",
     },
     "pt-BR": {
