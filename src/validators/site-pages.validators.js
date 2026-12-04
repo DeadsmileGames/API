@@ -9,3 +9,7 @@ export const sitePageKeySchema = z.object({
 export const sitePageAccessSchema = z.object({
   restricted: z.boolean(),
 }).strict();
+
+export const siteReleaseVersionSchema = z.object({
+  version: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9.+_-]{0,39}$/),
+}).strict();
