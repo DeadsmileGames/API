@@ -16,7 +16,7 @@ export const careerApplicationSchema = z.object({
   resumeUrl: optionalUrl,
   coverLetter: z.string().trim().max(10000).optional().default(""),
   experience: z.string().trim().max(10000).optional().default(""),
-  privacyNoticeVersion: z.literal("2026-12-04"),
+  privacyNoticeVersion: z.literal("privacy-v2026-12-04"),
 }).strict().superRefine((value, context) => {
   if (![value.linkedinUrl, value.portfolioUrl, value.githubUrl, value.resumeUrl].some(Boolean)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["resumeUrl"], message: "Provide at least one professional link or a resume URL." });
