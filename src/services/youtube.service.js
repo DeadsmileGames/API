@@ -291,51 +291,109 @@ export async function findPremiere(videos, language = "en") {
 }
 
 
-const SOUNDTRACK_CACHE_MS = 6 * 60 * 60 * 1000;
+const SOUNDTRACK_CACHE_MS = 20 * 60 * 1000;
 const soundtrackCache = new Map();
-const OFFICIAL_SOUNDTRACK_CHANNEL_ID = "UCBQMLXoeO-MTRa_nSLELLTA";
+const OFFICIAL_SOUNDTRACK_HANDLE = "@DeadsmileGames";
+const OFFICIAL_CHANNEL_CACHE_MS = 6 * 60 * 60 * 1000;
+let officialChannelCache = { id: null, expires: 0 };
+let officialChannelRequest = null;
 
-function normalizePlaylistMatch(value) {
-  return String(value || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
+async function getOfficialSoundtrackChannelId() {
+  if (officialChannelCache.expires > Date.now()) return officialChannelCache.id;
+  if (officialChannelRequest) return officialChannelRequest;
 
-async function fetchPlaylistItems(playlistId) {
-  const videos = [];
-  let pageToken = "";
-
-  do {
+  officialChannelRequest = (async () => {
     const params = new URLSearchParams({
-      part: "snippet,contentDetails",
-      playlistId,
-      maxResults: "50",
+      part: "snippet",
+      forHandle: OFFICIAL_SOUNDTRACK_HANDLE,
       key: env.youtubeApiKey,
     });
-    if (pageToken) params.set("pageToken", pageToken);
-
     const response = await fetch(
-      `https://www.googleapis.com/youtube/v3/playlistItems?${params}`,
+      `https://www.googleapis.com/youtube/v3/channels?${params}`,
       { signal: AbortSignal.timeout(8_000) },
     );
     if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
 
     const data = await response.json();
-    for (const item of Array.isArray(data?.items) ? data.items : []) {
+    const id = data?.items?.[0]?.id || null;
+    officialChannelCache = {
+      id,
+      expires: Date.now() + (id ? OFFICIAL_CHANNEL_CACHE_MS : 5 * 60 * 1000),
+    };
+    return id;
+  })();
+
+  try {
+    return await officialChannelRequest;
+  } finally {
+    officialChannelRequest = null;
+  }
+}
+
+export async function searchSoundtrackVideos(language = "en") {
+  const locale = normalizeLanguage(language);
+  const cached = soundtrackCache.get(locale);
+  if (cached && cached.expires > Date.now()) {
+    const details = await fetchDetails(cached.items.map((item) => item.id), locale);
+    return cached.items.map((item) => {
+      const detail = details.get(item.id);
+      if (!detail) return item;
+      return {
+        ...item,
+        state: detail.state || "none",
+        startsAt: detail.startsAt || null,
+        actualStartedAt: detail.actualStartedAt || null,
+      };
+    });
+  }
+
+  if (!env.youtubeApiKey) {
+    soundtrackCache.set(locale, { expires: Date.now() + SOUNDTRACK_CACHE_MS, items: [] });
+    return [];
+  }
+
+  const channelId = await getOfficialSoundtrackChannelId();
+  if (!channelId) {
+    soundtrackCache.set(locale, { expires: Date.now() + SOUNDTRACK_CACHE_MS, items: [] });
+    return [];
+  }
+
+  const params = new URLSearchParams({
+    part: "snippet",
+    q: "soundtrack",
+    type: "video",
+    channelId,
+    maxResults: "50",
+    order: "relevance",
+    hl: locale,
+    relevanceLanguage: locale === "pt-BR" ? "pt" : locale,
+    key: env.youtubeApiKey,
+  });
+
+  let data;
+  try {
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?${params}`,
+      { signal: AbortSignal.timeout(8_000) },
+    );
+    if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
+    data = await response.json();
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(503, "YOUTUBE_UNAVAILABLE");
+  }
+
+  const searchItems = (Array.isArray(data?.items) ? data.items : [])
+    .map((item) => {
       const snippet = item?.snippet || {};
-      const id = item?.contentDetails?.videoId || snippet.resourceId?.videoId;
-      if (!id || ["Private video", "Deleted video"].includes(snippet.title)) continue;
+      const id = item?.id?.videoId;
       const thumbnails = snippet.thumbnails || {};
-      videos.push({
-        id,
-        playlistId,
+      return {
+        id: typeof id === "string" ? id : "",
+        channelId: typeof snippet.channelId === "string" ? snippet.channelId : "",
         title: typeof snippet.title === "string" ? snippet.title : "",
         description: typeof snippet.description === "string" ? snippet.description : "",
-        channelId: snippet.videoOwnerChannelId || snippet.channelId || OFFICIAL_SOUNDTRACK_CHANNEL_ID,
-        channelTitle: snippet.videoOwnerChannelTitle || snippet.channelTitle || "",
+        channelTitle: typeof snippet.channelTitle === "string" ? snippet.channelTitle : "",
         publishedAt: snippet.publishedAt || null,
         thumbnail:
           thumbnails.maxres?.url ||
@@ -344,103 +402,32 @@ async function fetchPlaylistItems(playlistId) {
           thumbnails.medium?.url ||
           thumbnails.default?.url ||
           null,
-        watchUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
-        state: "none",
-        startsAt: null,
-        actualStartedAt: null,
-      });
-    }
-    pageToken = data?.nextPageToken || "";
-  } while (pageToken);
+        watchUrl: typeof id === "string"
+          ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`
+          : null,
+      };
+    })
+    .filter((item) => item.id && item.watchUrl && item.channelId === channelId && /\bsoundtracks?\b/i.test(item.title));
 
-  return videos;
-}
+  const fullDetails = await fetchDetails(searchItems.map((item) => item.id), locale);
+  const items = searchItems
+    .map((item) => {
+      const details = fullDetails.get(item.id);
+      return {
+        ...item,
+        description: details?.description || item.description,
+        thumbnail: details?.thumbnail || item.thumbnail,
+        publishedAt: details?.publishedAt || item.publishedAt,
+        state: details?.state || "none",
+        startsAt: details?.startsAt || null,
+        actualStartedAt: details?.actualStartedAt || null,
+      };
+    })
+    .filter((item) => /\bsoundtracks?\b/i.test(item.title));
 
-export async function searchSoundtrackPlaylists(games) {
-  const gameKey = (Array.isArray(games) ? games : [])
-    .map((game) => `${game.id}:${game.title}`)
-    .sort()
-    .join("|");
-  const cached = soundtrackCache.get(gameKey);
-  if (cached && cached.expires > Date.now()) return cached.playlists;
-
-  if (!env.youtubeApiKey || !Array.isArray(games) || !games.length) {
-    soundtrackCache.set(gameKey, { expires: Date.now() + SOUNDTRACK_CACHE_MS, playlists: [] });
-    return [];
-  }
-
-  const playlists = [];
-  const seenPlaylistIds = new Set();
-
-  try {
-    for (const game of games) {
-      const gameTitle = normalizePlaylistMatch(game.title);
-      if (!gameTitle) continue;
-
-      let pageToken = "";
-      do {
-        const params = new URLSearchParams({
-          part: "snippet",
-          q: game.title,
-          type: "playlist",
-          channelId: OFFICIAL_SOUNDTRACK_CHANNEL_ID,
-          maxResults: "50",
-          order: "relevance",
-          key: env.youtubeApiKey,
-        });
-        if (pageToken) params.set("pageToken", pageToken);
-
-        const response = await fetch(
-          `https://www.googleapis.com/youtube/v3/search?${params}`,
-          { signal: AbortSignal.timeout(8_000) },
-        );
-        if (!response.ok) throw new AppError(503, "YOUTUBE_UNAVAILABLE");
-
-        const data = await response.json();
-        for (const item of Array.isArray(data?.items) ? data.items : []) {
-          const snippet = item?.snippet || {};
-          const playlistId = item?.id?.playlistId;
-          const normalizedTitle = normalizePlaylistMatch(snippet.title);
-          // Album titles commonly append labels such as "Original Soundtrack" to the game name.
-          const titleMatchesGame = normalizedTitle.includes(gameTitle);
-          if (
-            !playlistId ||
-            seenPlaylistIds.has(playlistId) ||
-            snippet.channelId !== OFFICIAL_SOUNDTRACK_CHANNEL_ID ||
-            !titleMatchesGame
-          ) continue;
-
-          seenPlaylistIds.add(playlistId);
-          const videos = await fetchPlaylistItems(playlistId);
-          if (!videos.length) continue;
-
-          const thumbnails = snippet.thumbnails || {};
-          playlists.push({
-            id: playlistId,
-            title: typeof snippet.title === "string" ? snippet.title : game.title,
-            description: typeof snippet.description === "string" ? snippet.description : "",
-            gameId: game.id,
-            thumbnail:
-              thumbnails.maxres?.url ||
-              thumbnails.standard?.url ||
-              thumbnails.high?.url ||
-              thumbnails.medium?.url ||
-              thumbnails.default?.url ||
-              null,
-            videos,
-          });
-        }
-        pageToken = data?.nextPageToken || "";
-      } while (pageToken);
-    }
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError(503, "YOUTUBE_UNAVAILABLE");
-  }
-
-  soundtrackCache.set(gameKey, {
+  soundtrackCache.set(locale, {
     expires: Date.now() + SOUNDTRACK_CACHE_MS,
-    playlists,
+    items,
   });
-  return playlists;
+  return items;
 }
