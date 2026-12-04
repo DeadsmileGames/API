@@ -2,7 +2,7 @@ import { normalizeSearchQuery } from "../utils/searchNormalization.js";
 
 const PHRASE_EQUIVALENTS = Object.freeze({
   en: [
-    [ /^(?:games?|game library|our games)$/u, "games" ],
+    [ /^(?:games?|videogames?|game library|our games)$/u, "games" ],
     [ /^(?:trailers?|videos?|watch(?: the)? videos?|watch videos?|show me videos?)$/u, "watch" ],
     [ /^(?:news|newswire|articles?|studio news|latest news)$/u, "news" ],
     [ /^(?:soundtracks?|music|game music|original soundtrack)$/u, "soundtrack" ],
