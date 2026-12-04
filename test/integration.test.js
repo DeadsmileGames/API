@@ -222,7 +222,7 @@ function client() {
             termsAccepted: true,
             privacyAcknowledged: true,
             termsVersion: "terms-v2026-10-25",
-            privacyVersion: "privacy-v2026-10-25",
+            privacyVersion: "privacy-v2026-12-04",
           },
         });
         assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
@@ -298,7 +298,7 @@ test("website accounts with stale legal acceptance must renew before protected a
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-25",
-      privacyVersion: "privacy-v2026-10-25",
+      privacyVersion: "privacy-v2026-12-04",
     },
   });
   assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
@@ -2070,7 +2070,7 @@ test("account deletion removes preorder PII and keeps only an unsubscribed newsl
   );
   await pool.query(
     `INSERT INTO user_legal_acceptances(user_id,terms_version,privacy_version,locale)
-     VALUES($1,'terms-v2026-10-25','privacy-v2026-10-25','en')`,
+     VALUES($1,'terms-v2026-10-25','privacy-v2026-12-04','en')`,
     [deletionUserId],
   );
 
@@ -2229,7 +2229,7 @@ test("registration requires explicit current document versions and persists the 
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-25",
-      privacyVersion: "privacy-v2026-10-25",
+      privacyVersion: "privacy-v2026-12-04",
     },
   });
   assert.equal(underage.status, 403);
@@ -2254,7 +2254,7 @@ test("registration requires explicit current document versions and persists the 
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-22",
-      privacyVersion: "privacy-v2026-10-25",
+      privacyVersion: "privacy-v2026-12-04",
     },
   });
   assert.equal(outdatedVersion.status, 400);
@@ -2267,7 +2267,7 @@ test("registration requires explicit current document versions and persists the 
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-25",
-      privacyVersion: "privacy-v2026-10-25",
+      privacyVersion: "privacy-v2026-12-04",
     },
   });
   assert.equal(registered.status, 201, JSON.stringify(registered.body));
@@ -2293,7 +2293,7 @@ test("registration requires explicit current document versions and persists the 
   )).rows[0];
   assert(record);
   assert.equal(record.terms_version, "terms-v2026-10-25");
-  assert.equal(record.privacy_version, "privacy-v2026-10-25");
+  assert.equal(record.privacy_version, "privacy-v2026-12-04");
   assert.equal(record.locale, "es");
   assert(record.accepted_at instanceof Date || Boolean(record.accepted_at));
 });
@@ -2348,7 +2348,7 @@ test("registration rollout compatibility is opt-in and never stores partial acce
         termsAccepted: true,
         privacyAcknowledged: true,
         termsVersion: "terms-v2026-10-25",
-        privacyVersion: "privacy-v2026-10-25",
+        privacyVersion: "privacy-v2026-12-04",
       },
     });
     assert.equal(compatible.status, 201, JSON.stringify(compatible.body));
