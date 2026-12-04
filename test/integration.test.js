@@ -2254,7 +2254,7 @@ test("registration requires explicit current document versions and persists the 
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-22",
-      privacyVersion: "privacy-v2026-12-04",
+      privacyVersion: "privacy-v2026-10-25",
     },
   });
   assert.equal(outdatedVersion.status, 400);
