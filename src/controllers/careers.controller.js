@@ -1,4 +1,4 @@
-import { query } from "../config/database.js";
+import { pool, query } from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess } from "../utils/apiResponse.js";
@@ -125,45 +125,89 @@ export const adminListApplications = asyncHandler(async (_req, res) => {
 });
 
 export const adminDecideApplication = asyncHandler(async (req, res) => {
-  const { rows } = await query(
-    `SELECT a.*, c.title AS job_title
-       FROM career_applications a
-       JOIN careers c ON c.id=a.job_id
-      WHERE a.id=$1 LIMIT 1`,
-    [req.params.id],
-  );
-  const application = rows[0];
-  if (!application || application.anonymized_at) throw new AppError(404, "NOT_FOUND");
-  const decision = req.body.decision;
-  if (application.status !== "pending" && application.status !== decision) throw new AppError(409, "CONFLICT");
-  if (application.decision_email_sent_at) {
-    sendSuccess(res, { id: application.id, status: application.status, emailSent: true, alreadyProcessed: true });
-    return;
-  }
-  if (!application.email) throw new AppError(409, "CONFLICT");
-  if (application.status === "pending") {
-    await query("UPDATE career_applications SET status=$1, decided_at=now() WHERE id=$2", [decision, application.id]);
-  }
-  await sendCareerDecisionEmail({
-    to: application.email,
-    username: application.full_name,
-    jobTitle: application.job_title,
-    approved: decision === "approved",
-    locale: res.locals.locale,
-  });
-  if (decision === "approved") {
-    if (application.user_id) {
-      await query("UPDATE users SET career_verified_at=COALESCE(career_verified_at,now()), updated_at=now() WHERE id=$1", [application.user_id]);
-    }
-    await query("UPDATE career_applications SET decision_email_sent_at=now() WHERE id=$1", [application.id]);
-  } else {
-    await query(
-      `UPDATE career_applications SET user_id=NULL, full_name=NULL, email=NULL, phone=NULL, location=NULL,
-        linkedin_url=NULL, portfolio_url=NULL, github_url=NULL, resume_url=NULL, cover_letter=NULL,
-        experience=NULL, anonymized_at=now(), decision_email_sent_at=now()
-        WHERE id=$1`,
-      [application.id],
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `SELECT a.*, c.title AS job_title
+         FROM career_applications a
+         JOIN careers c ON c.id = a.job_id
+        WHERE a.id = $1
+        FOR UPDATE OF a`,
+      [req.params.id],
     );
+    const application = rows[0];
+    if (!application || application.anonymized_at) throw new AppError(404, "NOT_FOUND");
+
+    const decision = req.body.decision;
+    if (application.status !== "pending" && application.status !== decision) {
+      throw new AppError(409, "CONFLICT");
+    }
+    if (application.decision_email_sent_at) {
+      await client.query("COMMIT");
+      sendSuccess(res, {
+        id: application.id,
+        status: application.status,
+        emailSent: true,
+        alreadyProcessed: true,
+      });
+      return;
+    }
+    if (!application.email) throw new AppError(409, "CONFLICT");
+
+    // Keep the row locked until the provider accepts the email and the decision is committed.
+    await sendCareerDecisionEmail({
+      to: application.email,
+      username: application.full_name,
+      jobTitle: application.job_title,
+      approved: decision === "approved",
+      locale: res.locals.locale,
+    });
+
+    if (decision === "approved") {
+      if (application.user_id) {
+        await client.query(
+          "UPDATE users SET career_verified_at = COALESCE(career_verified_at, now()), updated_at = now() WHERE id = $1",
+          [application.user_id],
+        );
+      }
+      await client.query(
+        `UPDATE career_applications
+            SET status = 'approved',
+                decided_at = COALESCE(decided_at, now()),
+                decision_email_sent_at = now()
+          WHERE id = $1`,
+        [application.id],
+      );
+    } else {
+      await client.query(
+        `UPDATE career_applications
+            SET status = 'rejected',
+                decided_at = COALESCE(decided_at, now()),
+                user_id = NULL,
+                full_name = NULL,
+                email = NULL,
+                phone = NULL,
+                location = NULL,
+                linkedin_url = NULL,
+                portfolio_url = NULL,
+                github_url = NULL,
+                resume_url = NULL,
+                cover_letter = NULL,
+                experience = NULL,
+                anonymized_at = now(),
+                decision_email_sent_at = now()
+          WHERE id = $1`,
+        [application.id],
+      );
+    }
+
+    await client.query("COMMIT");
+    sendSuccess(res, { id: application.id, status: decision, emailSent: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
   }
-  sendSuccess(res, { id: application.id, status: decision, emailSent: true });
 });
