@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isHttpsUrl } from "../utils/url.js";
+import { isHttpsUrl, isSafeRelativePath } from "../utils/url.js";
 
 const slug = z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const optionalUrl = z.string().trim().max(2000)
@@ -45,7 +45,7 @@ export const careerDecisionSchema = z.object({
 
 const releaseImageSchema = z.object({
   url: z.string().trim().min(1).max(2000)
-    .refine((value) => isHttpsUrl(value) || /^\/(?!\/)[^\\\\?#]+$/.test(value), "Use an HTTPS image URL or a safe site-relative path."),
+    .refine((value) => isHttpsUrl(value) || isSafeRelativePath(value), "Use an HTTPS image URL or a safe site-relative path."),
   alt: z.string().trim().min(2).max(180),
   caption: z.string().trim().max(300).optional().default(""),
 }).strict();

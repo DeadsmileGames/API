@@ -19,6 +19,9 @@ test("Portuguese and Spanish phrases map to stable English search intents offlin
       ["vagas de emprego", "pt-BR", "careers"],
       ["ofertas de empleo", "es", "careers"],
       ["notas de versão", "pt-BR", "whatsnew"],
+      ["cachorro", "pt-BR", "dog"],
+      ["perro", "es", "dog"],
+      ["ação aventura", "pt-BR", "action adventure"],
     ];
     for (const [query, language, expected] of cases) {
       assert.deepEqual(await expandSearchQueries(query, language), [

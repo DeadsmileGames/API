@@ -44,6 +44,10 @@ function trustedFrontendOrigin(req, res, next) {
 }
 
 export const accountRouter = Router();
+const accountPageAccess = requirePageAccess("account");
+accountRouter.use((req, res, next) =>
+  req.path.startsWith("/profile/") ? next() : accountPageAccess(req, res, next),
+);
 accountRouter.use(rateLimit({
   windowMs: 60_000,
   limit: 300,

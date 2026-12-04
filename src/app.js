@@ -238,12 +238,12 @@ export function createApp() {
   app.use("/api/news", requirePageAccess("newswire"), newsRouter);
   app.use("/api/videos", requirePageAccess("videos"), videosRouter);
   app.use("/api/soundtracks", requirePageAccess("soundtracks"), soundtracksRouter);
-  app.use("/api/downloads", downloadsRouter);
-  app.use("/api/products", productsRouter);
-  app.use("/api/wishlist", wishlistRouter);
+  app.use("/api/downloads", requirePageAccess("launcher"), downloadsRouter);
+  app.use("/api/products", requirePageAccess("launcher"), productsRouter);
+  app.use("/api/wishlist", requirePageAccess("wishlist"), wishlistRouter);
   app.use("/api/preorders", preorderRouter);
   app.use("/api/integrations/itch", itchIntegrationRouter);
-  app.use("/api/library", libraryRouter);
+  app.use("/api/library", requirePageAccess("library"), libraryRouter);
   app.use("/api/platform", platformRouter);
   app.use("/api/link-preview", linkPreviewRouter);
   app.use("/api", notFoundHandler);
