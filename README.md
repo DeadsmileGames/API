@@ -31,3 +31,33 @@
   •
   <a href="https://github.com/DeadsmileGames/API/issues">Issues</a>
 </p>
+
+
+## What it powers
+
+The service provides the shared backend for Deadsmile Games accounts, profiles, game entitlements, news, videos, site updates, careers, support and the Windows launcher.
+
+## Main API areas
+
+- `/api/auth` and `/api/account` — account access, profiles and settings.
+- `/api/games`, `/api/library` and `/api/launcher` — game catalog, entitlements and launcher services.
+- `/api/newswire`, `/api/videos`, `/api/soundtracks` and `/api/site-updates` — published content.
+- `/api/careers` — published positions and signed-in applications.
+- `/api/admin` — protected studio publishing and administration.
+- `/api/health` — service health check.
+
+## Local development
+
+Requires Node.js 24 or newer and a PostgreSQL database.
+
+```bash
+npm ci
+npm run db:migrate
+npm run dev
+```
+
+Configure the required environment variables in a local `.env` file before starting the service. The production start command applies pending database migrations automatically.
+
+## Project conventions
+
+Authentication uses secure server-side sessions. Browser write requests must include the CSRF token returned by `/api/csrf`. Database changes belong in a new, ordered SQL migration; do not edit migrations that have already been applied.
