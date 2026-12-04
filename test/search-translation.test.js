@@ -32,7 +32,7 @@ test("Portuguese and Spanish phrases map to stable English search intents offlin
 
 test("ordinary terms keep a canonical and original-language variant", async () => {
   assert.deepEqual(await expandSearchQueries("tiro", "pt-BR"), [
-    { query: "tiro", language: "en" },
+    { query: "shot", language: "en" },
     { query: "tiro", language: "pt-BR" },
   ]);
   assert.deepEqual(await expandSearchQueries("cachorro", "pt-BR"), [
