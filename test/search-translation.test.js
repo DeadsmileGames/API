@@ -36,7 +36,7 @@ test("ordinary terms keep a canonical and original-language variant", async () =
     { query: "tiro", language: "pt-BR" },
   ]);
   assert.deepEqual(await expandSearchQueries("cachorro", "pt-BR"), [
-    { query: "cachorro", language: "en" },
+    { query: "dog", language: "en" },
     { query: "cachorro", language: "pt-BR" },
   ]);
 });
