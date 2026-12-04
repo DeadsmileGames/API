@@ -7,6 +7,7 @@ const USER_FIELDS = `
   avatar_url, bio, website_url, location, profile_banner_url,
   created_at, updated_at, last_login_at,
   email_verified_at,
+  career_verified_at,
   share_game_activity,
   share_playtime,
   share_achievements

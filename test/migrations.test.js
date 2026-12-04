@@ -63,7 +63,7 @@ test("existing database migrates without changing historical checksums or losing
     );
     assert.equal(
       (await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count,
-      30,
+      31,
     );
     assert.equal(
       (
@@ -170,6 +170,34 @@ test("existing database migrates without changing historical checksums or losing
       (await db.query("SELECT to_regclass('public.news_translations') AS name")).rows[0]
         .name,
       null,
+    );
+    assert.deepEqual(
+      (await db.query(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1::text[]) ORDER BY table_name",
+        [["career_applications", "careers", "site_updates"]],
+      )).rows,
+      [
+        { table_name: "career_applications" },
+        { table_name: "careers" },
+        { table_name: "site_updates" },
+      ],
+    );
+    assert.deepEqual(
+      (await db.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name='users' AND column_name='career_verified_at'",
+      )).rows,
+      [{ column_name: "career_verified_at" }],
+    );
+    assert.deepEqual(
+      (await db.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name='career_applications' AND column_name = ANY($1::text[]) ORDER BY column_name",
+        [["decision_email_sent_at", "anonymized_at", "privacy_notice_version"]],
+      )).rows,
+      [
+        { column_name: "anonymized_at" },
+        { column_name: "decision_email_sent_at" },
+        { column_name: "privacy_notice_version" },
+      ],
     );
   } finally {
     await socket.stop();

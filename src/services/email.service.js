@@ -73,3 +73,47 @@ export async function sendPasswordResetEmail({ to, username, resetUrl, locale = 
   });
   return sendTransactionalEmail({ to, subject: copy.subject, text: copy.text, html });
 }
+
+ 
+export async function sendCareerDecisionEmail({ to, username, jobTitle, approved, locale = "en" }) {
+  const language = ["en", "pt-BR", "es"].includes(locale) ? locale : "en";
+  const plainJobTitle = String(jobTitle || "").replace(/[\r\n\t]+/g, " ").trim();
+  const plainUsername = String(username || "").replace(/[\r\n\t]+/g, " ").trim();
+  const safeJobTitle = escapeHtml(plainJobTitle);
+  const subject = "About your application for: " + plainJobTitle;
+  const copy = {
+    en: {
+      heading: "Your application update",
+      intro: "Hello" + (plainUsername ? " " + plainUsername : "") + ", thank you for your interest in Deadsmile Games.",
+      sentence: "After reviewing your application, we have decided that you were:",
+      contact: "For questions about this decision, contact us at deadsmilegames@gmail.com.",
+      footer: "Recruitment communication · Deadsmile Games",
+    },
+    "pt-BR": {
+      heading: "Atualização da sua candidatura",
+      intro: "Olá" + (plainUsername ? " " + plainUsername : "") + ", agradecemos seu interesse na Deadsmile Games.",
+      sentence: "Após avaliar sua candidatura, o resultado foi:",
+      contact: "Em caso de dúvidas sobre esta decisão, entre em contato: deadsmilegames@gmail.com.",
+      footer: "Comunicação de recrutamento · Deadsmile Games",
+    },
+    es: {
+      heading: "Actualización de tu candidatura",
+      intro: "Hola" + (plainUsername ? " " + plainUsername : "") + ", gracias por tu interés en Deadsmile Games.",
+      sentence: "Después de revisar tu candidatura, el resultado es:",
+      contact: "Si tienes preguntas sobre esta decisión, contáctanos en deadsmilegames@gmail.com.",
+      footer: "Comunicación de contratación · Deadsmile Games",
+    },
+  }[language];
+  const decision = approved ? "APPROVED" : "REJECTED";
+  const bodyHtml = `<p style="margin:0 0 12px;color:#b8b8b8;line-height:1.8">${escapeHtml(copy.sentence)}</p>
+    <p style="margin:0 0 18px;color:#f5f1e8;font-size:20px;font-weight:700">${decision}</p>
+    <p style="margin:0 0 12px;color:#b8b8b8;line-height:1.8">${safeJobTitle}</p>
+    <p style="margin:0;color:#b8b8b8;line-height:1.8">${escapeHtml(copy.contact)}</p>`;
+  const text = `${copy.intro}\n\n${copy.sentence}\n${decision}\n\n${plainJobTitle}\n\n${copy.contact}\n\n— Deadsmile Games`;
+  return sendTransactionalEmail({
+    to,
+    subject,
+    text,
+    html: brandedEmail({ heading: copy.heading, intro: copy.intro, bodyHtml, footer: copy.footer, lang: language }),
+  });
+}
