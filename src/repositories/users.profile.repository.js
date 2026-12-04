@@ -10,7 +10,6 @@ export async function findPublicProfile(username) {
        website_url,
        location,
        profile_banner_url,
-       career_verified_at,
        created_at,
        share_playtime
      FROM users
@@ -24,24 +23,22 @@ export async function findPublicProfile(username) {
 
 export async function updateProfile(
   userId,
-  { fullName, username, email, bio, websiteUrl, location, avatarUrl, profileBannerUrl },
+  { username, email, bio, websiteUrl, location, avatarUrl, profileBannerUrl },
 ) {
   const { rows } = await query(
     `UPDATE users
-     SET full_name = $1,
-         username = $2,
-         email = $3,
-         bio = $4,
-         website_url = $5,
-         location = $6,
-         avatar_url = $7,
-         profile_banner_url = $8,
+     SET username   = $1,
+         email      = $2,
+         bio        = $3,
+         website_url = $4,
+         location   = $5,
+         avatar_url = $6,
+         profile_banner_url = $7,
          updated_at = now()
-     WHERE id = $9
-     RETURNING id, email, username, role, full_name, avatar_url, bio, website_url, location,
+     WHERE id = $8
+     RETURNING id, email, username, role, avatar_url, bio, website_url, location,
                profile_banner_url, created_at, updated_at, last_login_at`,
     [
-      fullName || "",
       username,
       email,
       bio || "",
