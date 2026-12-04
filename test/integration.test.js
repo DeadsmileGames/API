@@ -9,6 +9,7 @@ const originalFetch = globalThis.fetch;
 let revoked = false;
 let ownedKeysOverride = null;
 let calls = [];
+let brevoMessages = [];
 let storePaid = false;
 let storeOffline = false;
 const storeEdge = JSON.parse(
@@ -48,7 +49,14 @@ const base = `http://127.0.0.1:${server.address().port}/api`;
 globalThis.fetch = async (input, options) => {
   const url = String(input);
   if (url.startsWith(base)) return originalFetch(input, options);
-  if (url.startsWith("https://api.brevo.com/")) return Response.json({ messageId: "preorder-email-test" });
+  if (url.startsWith("https://api.brevo.com/")) {
+    try {
+      brevoMessages.push(JSON.parse(options?.body || "{}"));
+    } catch {
+      brevoMessages.push(null);
+    }
+    return Response.json({ messageId: "integration-test-email" });
+  }
   if (url === "https://www.google.com/recaptcha/api/siteverify") return Response.json({ success: true, hostname: "api.example.test" });
   calls.push(url);
   if (/^https:\/\/(?:storeedgefd\.dsx|displaycatalog)\.mp\.microsoft\.com\//.test(url)) {
@@ -2351,4 +2359,204 @@ test("registration rollout compatibility is opt-in and never stores partial acce
   } finally {
     process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
   }
+});
+
+
+test("careers require a verified account, publish through admin and preserve application details", async () => {
+  const slug = "integration-career-role";
+  const job = {
+    slug,
+    title: "QA Test Engineer",
+    department: "Quality",
+    employmentType: "full_time",
+    workMode: "remote",
+    location: "Remote",
+    seniority: "Entry level",
+    summary: "Help ensure the quality of our games.",
+    description: "Work with the studio to test releases and improve reliability.",
+    responsibilities: "Plan and execute test cases.",
+    requirements: "Care about reliable games.",
+    benefits: "Remote-first collaboration.",
+    status: "published",
+  };
+
+  const forbidden = await guest.request("/admin/careers", {
+    method: "POST",
+    body: job,
+  });
+  assert.equal(forbidden.status, 401);
+
+  const created = await admin.request("/admin/careers", {
+    method: "POST",
+    body: job,
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.data.slug, slug);
+
+  const publicJobs = await guest.request("/careers");
+  assert.equal(publicJobs.status, 200);
+  assert(publicJobs.body.data.some((item) => item.slug === slug));
+
+  const anonymous = await guest.request(`/careers/${slug}/applications`, {
+    method: "POST",
+    body: {
+      fullName: "Guest Applicant",
+      location: "Remote",
+      linkedinUrl: "https://www.linkedin.com/in/guest-applicant",
+      privacyNoticeVersion: "privacy-v2026-12-04",
+    },
+  });
+  assert.equal(anonymous.status, 401);
+
+  const application = {
+    fullName: "Player Applicant",
+    phone: "+1 555 0100",
+    location: "Remote",
+    linkedinUrl: "https://www.linkedin.com/in/player-applicant",
+    portfolioUrl: "https://portfolio.example.test/player",
+    githubUrl: "https://github.com/player-applicant",
+    resumeUrl: "",
+    experience: "Gameplay QA and release testing.",
+    coverLetter: "I enjoy making games more reliable.",
+    privacyNoticeVersion: "privacy-v2026-12-04",
+  };
+  const submitted = await player.request(`/careers/${slug}/applications`, {
+    method: "POST",
+    body: application,
+  });
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+  const saved = (await pool.query(
+    "SELECT user_id,email,full_name,linkedin_url,privacy_notice_version FROM career_applications WHERE id=$1",
+    [submitted.body.data.id],
+  )).rows[0];
+  assert.equal(saved.user_id, userId);
+  assert.equal(saved.email, "player@example.test");
+  assert.equal(saved.full_name, "Player Applicant");
+  assert.equal(saved.linkedin_url, application.linkedinUrl);
+  assert.equal(saved.privacy_notice_version, "privacy-v2026-12-04");
+
+  const duplicate = await player.request(`/careers/${slug}/applications`, {
+    method: "POST",
+    body: application,
+  });
+  assert.equal(duplicate.status, 409);
+
+  const applications = await admin.request("/admin/careers/applications");
+  assert.equal(applications.status, 200);
+  assert(applications.body.data.some((item) => item.id === submitted.body.data.id));
+});
+
+test("career decisions notify applicants before anonymizing or verifying their profile", async () => {
+  const jobs = await admin.request("/admin/careers");
+  const career = jobs.body.data.find((item) => item.slug === "integration-career-role");
+  assert(career);
+
+  const rejectedPayload = {
+    fullName: "Rejected Applicant",
+    location: "Remote",
+    linkedinUrl: "https://www.linkedin.com/in/rejected-applicant",
+    privacyNoticeVersion: "privacy-v2026-12-04",
+  };
+  const rejectedApplication = await player.request("/careers/integration-career-role/applications", {
+    method: "POST",
+    body: rejectedPayload,
+  });
+  // The first test already submitted an application for this account and role.
+  assert.equal(rejectedApplication.status, 409);
+
+  const secondJob = await admin.request("/admin/careers", {
+    method: "POST",
+    body: {
+      slug: "integration-rejection-role",
+      title: "Rejection QA Role",
+      department: "Quality",
+      employmentType: "contract",
+      workMode: "remote",
+      location: "Remote",
+      seniority: "Junior",
+      summary: "Test rejection handling.",
+      description: "Test rejection handling.",
+      status: "published",
+    },
+  });
+  assert.equal(secondJob.status, 201, JSON.stringify(secondJob.body));
+
+  const rejected = await player.request("/careers/integration-rejection-role/applications", {
+    method: "POST",
+    body: rejectedPayload,
+  });
+  assert.equal(rejected.status, 201, JSON.stringify(rejected.body));
+  const messagesBefore = brevoMessages.length;
+  const rejectedDecision = await admin.request(
+    `/admin/careers/applications/${rejected.body.data.id}/decision`,
+    { method: "PATCH", body: { decision: "rejected" } },
+  );
+  assert.equal(rejectedDecision.status, 200, JSON.stringify(rejectedDecision.body));
+  const rejectionEmail = brevoMessages.slice(messagesBefore).at(-1);
+  assert.equal(rejectionEmail?.subject, "About your application for: Rejection QA Role");
+  assert.match(rejectionEmail?.htmlContent || "", /REJECTED/);
+  const erased = (await pool.query(
+    "SELECT status,email,full_name,phone,linkedin_url,cover_letter,decision_email_sent_at,anonymized_at FROM career_applications WHERE id=$1",
+    [rejected.body.data.id],
+  )).rows[0];
+  assert.equal(erased.status, "rejected");
+  for (const field of ["email","full_name","phone","linkedin_url","cover_letter"]) assert.equal(erased[field], null);
+  assert(erased.decision_email_sent_at);
+  assert(erased.anonymized_at);
+
+  const approved = await other.request("/careers/integration-career-role/applications", {
+    method: "POST",
+    body: {
+      fullName: "Approved Applicant",
+      location: "Remote",
+      githubUrl: "https://github.com/approved-applicant",
+      privacyNoticeVersion: "privacy-v2026-12-04",
+    },
+  });
+  assert.equal(approved.status, 201, JSON.stringify(approved.body));
+  const beforeApprovalMail = brevoMessages.length;
+  const approvedDecision = await admin.request(
+    `/admin/careers/applications/${approved.body.data.id}/decision`,
+    { method: "PATCH", body: { decision: "approved" } },
+  );
+  assert.equal(approvedDecision.status, 200, JSON.stringify(approvedDecision.body));
+  const approvalEmail = brevoMessages.slice(beforeApprovalMail).at(-1);
+  assert.equal(approvalEmail?.subject, "About your application for: QA Test Engineer");
+  assert.match(approvalEmail?.htmlContent || "", /APPROVED/);
+  const profile = await guest.request("/account/profile/other");
+  assert.equal(profile.status, 200, JSON.stringify(profile.body));
+  assert.equal(profile.body.data.isVerified, true);
+});
+
+test("site updates are published publicly and can only be managed by administrators", async () => {
+  const payload = {
+    slug: "integration-site-update",
+    version: "1.0.5",
+    title: "Integration site update",
+    category: "fixed",
+    summary: "A test release note.",
+    body: "Improved reliability.",
+    status: "published",
+  };
+  const forbidden = await player.request("/admin/site-updates", {
+    method: "POST",
+    body: payload,
+  });
+  assert.equal(forbidden.status, 403);
+  const created = await admin.request("/admin/site-updates", {
+    method: "POST",
+    body: payload,
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const publicList = await guest.request("/site-updates");
+  assert.equal(publicList.status, 200);
+  assert(publicList.body.data.some((item) => item.slug === payload.slug));
+  const detail = await guest.request(`/site-updates/${payload.slug}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.data.version, "1.0.5");
+  const removed = await admin.request(`/admin/site-updates/${created.body.data.id}`, {
+    method: "DELETE",
+  });
+  assert.equal(removed.status, 200);
+  assert.equal((await guest.request(`/site-updates/${payload.slug}`)).status, 404);
 });
