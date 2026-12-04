@@ -231,7 +231,7 @@ export function createApp() {
   app.use("/api/games", requirePageAccess("games"), gamesRouter);
   app.use("/api/launcher", launcherRouter);
   app.use("/api/search", requirePageAccess("search"), searchRouter);
-  app.use("/api/account", accountRouter);
+  app.use("/api/account", requirePageAccess("account"), accountRouter);
   app.use("/api/newsletter", newsletterRouter);
   app.use("/api/support", requirePageAccess("support"), supportRouter);
   app.use("/api/newswire", requirePageAccess("newswire"), newsRouter);
