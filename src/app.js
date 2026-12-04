@@ -229,7 +229,7 @@ export function createApp() {
   app.use("/api/careers", requirePageAccess("careers"), careersRouter);
   app.use("/api/site-updates", requirePageAccess("whatsnew"), siteUpdatesRouter);
   app.use("/api/games", requirePageAccess("games"), gamesRouter);
-  app.use("/api/launcher", launcherRouter);
+  app.use("/api/launcher", requirePageAccess("launcher"), launcherRouter);
   app.use("/api/search", requirePageAccess("search"), searchRouter);
   app.use("/api/account", requirePageAccess("account"), accountRouter);
   app.use("/api/newsletter", newsletterRouter);
@@ -241,8 +241,8 @@ export function createApp() {
   app.use("/api/downloads", requirePageAccess("launcher"), downloadsRouter);
   app.use("/api/products", requirePageAccess("launcher"), productsRouter);
   app.use("/api/wishlist", requirePageAccess("wishlist"), wishlistRouter);
-  app.use("/api/preorders", preorderRouter);
-  app.use("/api/integrations/itch", itchIntegrationRouter);
+  app.use("/api/preorders", requirePageAccess("games"), preorderRouter);
+  app.use("/api/integrations/itch", requirePageAccess("account"), itchIntegrationRouter);
   app.use("/api/library", requirePageAccess("library"), libraryRouter);
   app.use("/api/platform", platformRouter);
   app.use("/api/link-preview", linkPreviewRouter);
