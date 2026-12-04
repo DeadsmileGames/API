@@ -126,14 +126,18 @@ export const adminListApplications = asyncHandler(async (_req, res) => {
 
 export const adminDecideApplication = asyncHandler(async (req, res) => {
   const client = await pool.connect();
+  const lockKey = `career-application:${req.params.id}`;
+  let locked = false;
+  let inTransaction = false;
   try {
-    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
+    locked = true;
+
     const { rows } = await client.query(
       `SELECT a.*, c.title AS job_title
          FROM career_applications a
          JOIN careers c ON c.id = a.job_id
-        WHERE a.id = $1
-        FOR UPDATE OF a`,
+        WHERE a.id = $1`,
       [req.params.id],
     );
     const application = rows[0];
@@ -144,7 +148,6 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
       throw new AppError(409, "CONFLICT");
     }
     if (application.decision_email_sent_at) {
-      await client.query("COMMIT");
       sendSuccess(res, {
         id: application.id,
         status: application.status,
@@ -155,7 +158,7 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
     }
     if (!application.email) throw new AppError(409, "CONFLICT");
 
-    // Keep the row locked until the provider accepts the email and the decision is committed.
+    // Do not hold a database transaction open while waiting for the email provider.
     await sendCareerDecisionEmail({
       to: application.email,
       username: application.full_name,
@@ -164,6 +167,8 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
       locale: res.locals.locale,
     });
 
+    await client.query("BEGIN");
+    inTransaction = true;
     if (decision === "approved") {
       if (application.user_id) {
         await client.query(
@@ -176,7 +181,7 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
             SET status = 'approved',
                 decided_at = COALESCE(decided_at, now()),
                 decision_email_sent_at = now()
-          WHERE id = $1`,
+          WHERE id = $1 AND status = 'pending' AND anonymized_at IS NULL`,
         [application.id],
       );
     } else {
@@ -197,17 +202,27 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
                 experience = NULL,
                 anonymized_at = now(),
                 decision_email_sent_at = now()
-          WHERE id = $1`,
+          WHERE id = $1 AND status = 'pending' AND anonymized_at IS NULL`,
         [application.id],
       );
     }
-
+    const updated = await client.query(
+      "SELECT status, decision_email_sent_at FROM career_applications WHERE id = $1",
+      [application.id],
+    );
+    if (!updated.rows[0] || updated.rows[0].status !== decision || !updated.rows[0].decision_email_sent_at) {
+      throw new AppError(409, "CONFLICT");
+    }
     await client.query("COMMIT");
+    inTransaction = false;
     sendSuccess(res, { id: application.id, status: decision, emailSent: true });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (inTransaction) await client.query("ROLLBACK").catch(() => {});
     throw error;
   } finally {
+    if (locked) {
+      await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]).catch(() => {});
+    }
     client.release();
   }
 });
