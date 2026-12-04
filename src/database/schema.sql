@@ -338,6 +338,7 @@ CREATE TABLE "user_totp" (
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"email" text NOT NULL CONSTRAINT "users_email_key" UNIQUE,
+	"full_name" character varying(80) DEFAULT ''::character varying NOT NULL,
 	"username" text NOT NULL CONSTRAINT "users_username_key" UNIQUE,
 	"password_hash" text NOT NULL,
 	"date_of_birth" date,
