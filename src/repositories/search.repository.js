@@ -227,7 +227,8 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
     const countResult = await query(
       `${candidates}
        SELECT COUNT(*)::int AS total
-       FROM scored`,
+       FROM scored
+       WHERE NOT (type = ANY($5::text[]))`,
       params,
     );
     total = countResult.rows[0]?.total ?? 0;
