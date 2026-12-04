@@ -2504,6 +2504,14 @@ test("career decisions notify applicants before anonymizing or verifying their p
   assert(erased.decision_email_sent_at);
   assert(erased.anonymized_at);
 
+  const anonymizedHistory = await admin.request("/admin/careers/applications");
+  const historyEntry = anonymizedHistory.body.data.find((item) => item.id === rejected.body.data.id);
+  assert(historyEntry);
+  assert.equal(historyEntry.status, "rejected");
+  assert.equal(historyEntry.full_name, null);
+  assert.equal(historyEntry.email, null);
+  assert.equal(historyEntry.user_id, null);
+
   const approved = await other.request("/careers/integration-career-role/applications", {
     method: "POST",
     body: {
