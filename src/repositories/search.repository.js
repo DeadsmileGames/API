@@ -16,7 +16,7 @@ function normalizedDocumentSql(expression, normalizeMonths) {
   return `regexp_replace(${normalized}, '${ordinalPattern}', '\\1', 'gi')`;
 }
 
-export async function searchSite({ q, page, limit, language = "en", queryVariants = [] }) {
+export async function searchSite({ q, page, limit, language = "en", queryVariants = [], excludedTypes = [] }) {
   const inputs = queryVariants.length ? queryVariants : [{ query: q, language }];
   const variants = [];
   const seenVariants = new Set();
@@ -193,11 +193,13 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
     )
   `;
 
+  const hiddenTypes = [...new Set(excludedTypes.filter((value) => ["game", "news", "video"].includes(value)))];
   const params = [
     JSON.stringify(variants),
     FUZZY_THRESHOLD,
     ACCENT_CHARS,
     NORMALIZED_CHARS,
+    hiddenTypes,
   ];
 
   const dataResult = await query(
@@ -207,6 +209,7 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
        thumbnail, thumbnail_en, thumbnail_pt_br, thumbnail_es,
        (COUNT(*) OVER())::int AS total
      FROM scored
+     WHERE NOT (type = ANY($5::text[]))
      ORDER BY
        matched_query_priority ASC,
        title_term_count DESC,
@@ -215,7 +218,7 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
        published_at DESC NULLS LAST,
        title ASC,
        type ASC
-     LIMIT $5 OFFSET $6`,
+     LIMIT $6 OFFSET $7`,
     [...params, limit, offset],
   );
 

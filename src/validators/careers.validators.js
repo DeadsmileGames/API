@@ -43,12 +43,20 @@ export const careerDecisionSchema = z.object({
   decision: z.enum(["approved","rejected"]),
 }).strict();
 
+const releaseImageSchema = z.object({
+  url: z.string().trim().min(1).max(2000)
+    .refine((value) => isHttpsUrl(value) || /^\/(?!\/)[^\\\\?#]+$/.test(value), "Use an HTTPS image URL or a safe site-relative path."),
+  alt: z.string().trim().min(2).max(180),
+  caption: z.string().trim().max(300).optional().default(""),
+}).strict();
+
 export const siteUpdatePostSchema = z.object({
   slug: z.string().trim().min(2).max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  version: z.string().trim().max(40).optional().default(""),
+  version: z.string().trim().min(1).max(40),
   title: z.string().trim().min(2).max(180),
   category: z.enum(["added","changed","fixed","security","announcement"]),
   summary: z.string().trim().max(500).optional().default(""),
   body: z.string().trim().min(2).max(20000),
+  images: z.array(releaseImageSchema).max(8).optional().default([]),
   status: z.enum(["draft","published"]),
 }).strict();
