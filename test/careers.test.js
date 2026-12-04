@@ -17,7 +17,7 @@ const application = {
   resumeUrl: "",
   coverLetter: "I have shipped two small games.",
   experience: "Gameplay programming and QA.",
-  privacyNoticeVersion: "2026-12-04",
+  privacyNoticeVersion: "privacy-v2026-12-04",
 };
 
 const position = {
