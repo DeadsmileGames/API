@@ -65,8 +65,12 @@ const directUrl = directConnectionString();
 export const directPool =
   directUrl === env.databaseUrl
     ? pool
-    : new Pool(poolConfig(directUrl, "deadsmile-games-direct", 1));
-export const realtimePool = directPool;
+    : new Pool(poolConfig(directUrl, "deadsmile-games-direct", 2));
+
+// LISTEN holds its client for the lifetime of active WebSocket connections.
+export const realtimePool = new Pool(
+  poolConfig(directUrl, "deadsmile-games-realtime", 1),
+);
 
 function handlePoolError(label) {
   return (error) => {
@@ -81,6 +85,7 @@ pool.on("error", handlePoolError("[database-pool]"));
 if (directPool !== pool) {
   directPool.on("error", handlePoolError("[database-direct-pool]"));
 }
+realtimePool.on("error", handlePoolError("[database-realtime-pool]"));
 
 export function query(text, params) {
   return pool.query(text, params);

@@ -38,7 +38,7 @@ process.env.BREVO_API_KEY = "integration-test-brevo-key";
 process.env.RECAPTCHA_SECRET_KEY = "integration-test-recaptcha-secret";
 process.env.BREVO_SENDER_EMAIL = "noreply@example.test";
 process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
-const { pool } = await import("../src/config/database.js");
+const { pool, directPool, realtimePool } = await import("../src/config/database.js");
 const { hashPassword } = await import("../src/utils/password.js");
 const { encryptToken } = await import("../src/utils/tokenCipher.js");
 const { createApp, default: unusedServer } = await import("../src/app.js");
@@ -46,6 +46,12 @@ const app = createApp();
 const server = app.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
 const base = `http://127.0.0.1:${server.address().port}/api`;
+
+test("realtime LISTEN uses a dedicated connection pool", () => {
+  assert.notEqual(realtimePool, directPool);
+  assert.equal(realtimePool.options.max, 1);
+  if (directPool !== pool) assert.equal(directPool.options.max, 2);
+});
 globalThis.fetch = async (input, options) => {
   const url = String(input);
   if (url.startsWith(base)) return originalFetch(input, options);
@@ -673,6 +679,8 @@ test.after(async () => {
   globalThis.fetch = originalFetch;
   await new Promise((r) => server.close(r));
   unusedServer.close();
+  if (directPool !== pool) await directPool.end();
+  await realtimePool.end();
   await pool.end();
   await socket.stop();
   await db.close();
