@@ -63,7 +63,15 @@ test("existing database migrates without changing historical checksums or losing
     );
     assert.equal(
       (await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count,
-      32,
+      33,
+    );
+    assert.equal(
+      (await db.query("SELECT count(*)::int AS count FROM site_page_access")).rows[0].count,
+      21,
+    );
+    assert.equal(
+      (await db.query("SELECT data_type FROM information_schema.columns WHERE table_name='site_updates' AND column_name='images'")).rows[0].data_type,
+      "jsonb",
     );
     assert.equal(
       (

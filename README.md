@@ -41,9 +41,11 @@ The service provides the shared backend for Deadsmile Games accounts, profiles, 
 
 - `/api/auth` and `/api/account` — account access, profiles and settings.
 - `/api/games`, `/api/library` and `/api/launcher` — game catalog, entitlements and launcher services.
-- `/api/newswire`, `/api/videos`, `/api/soundtracks` and `/api/site-updates` — published content.
+- `/api/newswire`, `/api/videos`, `/api/soundtracks` and `/api/site-updates` — published content and versioned release notes, including image metadata.
+- `/api/site-pages/access/:pageKey` — public website page-access status.
+- `/api/search` — typo-tolerant, multilingual content search with local synonym expansion; search text is not sent to an external translation service.
 - `/api/careers` — published positions and signed-in applications.
-- `/api/admin` — protected studio publishing and administration.
+- `/api/admin` — protected studio publishing, release management and per-page access switches.
 - `/api/health` — service health check.
 
 ## Local development
@@ -60,4 +62,4 @@ Copy `.env.example` to `.env` and configure the database URL, frontend/backend U
 
 ## Project conventions
 
-Authentication uses secure server-side sessions. Browser write requests must include the CSRF token returned by `/api/csrf`. Database changes belong in a new, ordered SQL migration; do not edit migrations that have already been applied.
+Authentication uses secure server-side sessions. Browser write requests must include the CSRF token returned by `/api/csrf`. Database changes belong in a new, ordered SQL migration; do not edit migrations that have already been applied. Website page restrictions are evaluated only for requests originating from configured frontend origins so the native Launcher and Companion can continue using their shared content APIs. The page switch controls website visibility; it must not be used as the sole authorization boundary for confidential data.
