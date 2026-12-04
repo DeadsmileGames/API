@@ -135,7 +135,6 @@ export function sanitizeUser(user) {
     sharePlaytime: Boolean(user.share_playtime),
     shareAchievements: Boolean(user.share_achievements),
     username: user.username,
-    fullName: user.full_name || "",
     role: user.role,
     avatarUrl: user.avatar_url || null,
     bio: user.bio || "",
@@ -144,7 +143,7 @@ export function sanitizeUser(user) {
     profileBannerUrl: PERSONALIZED_PROFILE_HANDLES.has(String(user.username || "").toLowerCase())
       ? user.profile_banner_url || null
       : null,
-    isVerified: PERSONALIZED_PROFILE_HANDLES.has(String(user.username || "").toLowerCase()) || Boolean(user.career_verified_at),
+    isVerified: PERSONALIZED_PROFILE_HANDLES.has(String(user.username || "").toLowerCase()),
     createdAt: user.created_at,
     updatedAt: user.updated_at,
     lastLoginAt: user.last_login_at,
