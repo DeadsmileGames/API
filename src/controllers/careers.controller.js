@@ -71,7 +71,9 @@ export const adminListJobs = asyncHandler(async (_req, res) => {
 
 export const adminCreateJob = asyncHandler(async (req, res) => {
   const d = req.body;
-  const { rows } = await query(
+  let rows;
+  try {
+    ({ rows } = await query(
     `INSERT INTO careers
       (slug,title,department,employment_type,work_mode,location,seniority,summary,description,
        responsibilities,requirements,benefits,status,created_by,published_at)
@@ -79,13 +81,19 @@ export const adminCreateJob = asyncHandler(async (req, res) => {
      RETURNING *`,
     [d.slug,d.title,d.department,d.employmentType,d.workMode,d.location,d.seniority,d.summary,
      d.description,d.responsibilities,d.requirements,d.benefits,d.status,req.auth.userId],
-  );
+    ));
+  } catch (error) {
+    if (error?.code === "23505") throw new AppError(409, "CONFLICT");
+    throw error;
+  }
   sendSuccess(res, rows[0], 201);
 });
 
 export const adminUpdateJob = asyncHandler(async (req, res) => {
   const d = req.body;
-  const { rows } = await query(
+  let rows;
+  try {
+    ({ rows } = await query(
     `UPDATE careers SET slug=$1,title=$2,department=$3,employment_type=$4,work_mode=$5,
       location=$6,seniority=$7,summary=$8,description=$9,responsibilities=$10,
       requirements=$11,benefits=$12,status=$13,
@@ -94,7 +102,11 @@ export const adminUpdateJob = asyncHandler(async (req, res) => {
       WHERE id=$14 RETURNING *`,
     [d.slug,d.title,d.department,d.employmentType,d.workMode,d.location,d.seniority,d.summary,
      d.description,d.responsibilities,d.requirements,d.benefits,d.status,req.params.id],
-  );
+    ));
+  } catch (error) {
+    if (error?.code === "23505") throw new AppError(409, "CONFLICT");
+    throw error;
+  }
   if (!rows[0]) throw new AppError(404, "NOT_FOUND");
   sendSuccess(res, rows[0]);
 });
