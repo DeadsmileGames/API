@@ -16,6 +16,8 @@ import { specialThanksPostSchema } from "../validators/special-thanks.validators
 import * as careersController from "../controllers/careers.controller.js";
 import * as siteUpdatesController from "../controllers/site-updates.controller.js";
 import { careerPostSchema, siteUpdatePostSchema, careerDecisionSchema } from "../validators/careers.validators.js";
+import { sitePageKeySchema, sitePageAccessSchema } from "../validators/site-pages.validators.js";
+import { adminListPageAccess, adminUpdatePageAccess } from "../services/sitePageAccess.service.js";
 import {
   achievementAdminSchema,
   betaSchema,
@@ -99,6 +101,13 @@ adminRouter.get("/site-updates", siteUpdatesController.adminList);
 adminRouter.post("/site-updates", validate(siteUpdatePostSchema), siteUpdatesController.adminCreate);
 adminRouter.put("/site-updates/:id", validate(adminIdSchema, "params"), validate(siteUpdatePostSchema), siteUpdatesController.adminUpdate);
 adminRouter.delete("/site-updates/:id", validate(adminIdSchema, "params"), siteUpdatesController.adminDelete);
+adminRouter.get("/site-pages", adminListPageAccess);
+adminRouter.patch(
+  "/site-pages/:pageKey",
+  validate(sitePageKeySchema, "params"),
+  validate(sitePageAccessSchema),
+  adminUpdatePageAccess,
+);
 
 adminRouter.post(
   "/special-thanks",
