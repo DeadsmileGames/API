@@ -110,7 +110,7 @@ export async function sendCareerDecisionEmail({ to, username, jobTitle, approved
     <p style="margin:0 0 18px;color:#f5f1e8;font-size:20px;font-weight:700">${decision}</p>
     <p style="margin:0 0 12px;color:#b8b8b8;line-height:1.8">${safeJobTitle}</p>
     <p style="margin:0;color:#b8b8b8;line-height:1.8">${escapeHtml(copy.contact)}</p>`;
-  const text = `${copy.intro}\\n\\n${copy.sentence}\\n${decision}\\n\\n${plainJobTitle}\\n\\n${copy.contact}\\n\\n— Deadsmile Games`;
+  const text = `${copy.intro}\n\n${copy.sentence}\n${decision}\n\n${plainJobTitle}\n\n${copy.contact}\n\n— Deadsmile Games`;
   return sendTransactionalEmail({
     to,
     subject,
