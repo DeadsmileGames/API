@@ -46,19 +46,9 @@ export function errorHandler(err, req, res, next) {
   if (!env.isProduction) {
     console.error(err);
   } else {
-    const message = String(err?.message || "Unexpected error")
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
-      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, "[redacted-id]")
-      .replace(/\b(?:Bearer|Basic)\s+\S+/gi, "[redacted-token]")
-      .slice(0, 240);
-    const stack = String(err?.stack || "").split("\n").slice(1, 5);
     console.error("Unhandled API error", {
       code: err?.code || null,
       name: err?.name || null,
-      message,
-      operation: err?.operationContext || null,
-      stage: err?.operationStage || null,
-      stack,
       path: req.path,
       method: req.method,
     });
