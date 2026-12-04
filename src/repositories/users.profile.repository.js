@@ -10,6 +10,7 @@ export async function findPublicProfile(username) {
        website_url,
        location,
        profile_banner_url,
+       career_verified_at,
        created_at,
        share_playtime
      FROM users
