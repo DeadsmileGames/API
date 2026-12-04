@@ -90,7 +90,7 @@ export async function getPublicProfile(username) {
     bannerUrl: PERSONALIZED_PROFILE_HANDLES.has(String(user.username || "").toLowerCase())
       ? user.profile_banner_url || null
       : null,
-    isVerified: PERSONALIZED_PROFILE_HANDLES.has(String(user.username || "").toLowerCase()),
+    isVerified: PERSONALIZED_PROFILE_HANDLES.has(String(user.username || "").toLowerCase()) || Boolean(user.career_verified_at),
     createdAt: user.created_at,
     recentGames: recentGames.map((item) => ({
       id: item.id,
@@ -162,6 +162,14 @@ export async function deleteAccount(userId, password) {
            consent_locale = NULL,
            consent_source = NULL
        WHERE lower(email) = (SELECT lower(email) FROM users WHERE id = $1)`,
+      [userId],
+    );
+    await client.query(
+      `UPDATE career_applications
+       SET user_id = NULL, full_name = NULL, email = NULL, phone = NULL, location = NULL,
+           linkedin_url = NULL, portfolio_url = NULL, github_url = NULL, resume_url = NULL,
+           cover_letter = NULL, experience = NULL, anonymized_at = COALESCE(anonymized_at, now())
+       WHERE user_id = $1`,
       [userId],
     );
     await client.query("DELETE FROM telemetry_events WHERE user_id = $1", [userId]);
