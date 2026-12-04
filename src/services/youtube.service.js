@@ -293,7 +293,7 @@ export async function findPremiere(videos, language = "en") {
 
 const SOUNDTRACK_CACHE_MS = 6 * 60 * 60 * 1000;
 const soundtrackCache = new Map();
-const OFFICIAL_SOUNDTRACK_CHANNEL_ID = "UCXOFvh5KY2lvou7C3Z6pKlg";
+const OFFICIAL_SOUNDTRACK_CHANNEL_ID = "UCBQMLXoeO-MTRa_nSLELLTA";
 
 function normalizePlaylistMatch(value) {
   return String(value || "")
