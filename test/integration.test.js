@@ -2644,6 +2644,10 @@ test("website page access can be restricted by an administrator without blocking
   const adminContent = await admin.request("/games?page=1&limit=10", { origin: websiteOrigin });
   assert.equal(adminContent.status, 200);
 
+  const blockedPreorder = await guest.request("/preorders/demo-game/status", { origin: websiteOrigin });
+  assert.equal(blockedPreorder.status, 404);
+  assert.equal(blockedPreorder.body.error.code, "PAGE_UNAVAILABLE");
+
   const nativeClient = client();
   const nativeContent = await nativeClient.request("/games?page=1&limit=10");
   assert.equal(nativeContent.status, 200);
