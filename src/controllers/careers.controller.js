@@ -130,7 +130,6 @@ export const adminListApplications = asyncHandler(async (_req, res) => {
        FROM career_applications a
        JOIN careers c ON c.id=a.job_id
        LEFT JOIN users u ON u.id=a.user_id
-      WHERE a.anonymized_at IS NULL
       ORDER BY a.submitted_at DESC`,
   );
   sendSuccess(res, rows);
