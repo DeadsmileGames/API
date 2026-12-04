@@ -39,6 +39,8 @@ process.env.RECAPTCHA_SECRET_KEY = "integration-test-recaptcha-secret";
 process.env.BREVO_SENDER_EMAIL = "noreply@example.test";
 process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
 const { pool, directPool, realtimePool } = await import("../src/config/database.js");
+const { env } = await import("../src/config/env.js");
+const websiteOrigin = env.frontendOrigins[0];
 const { hashPassword } = await import("../src/utils/password.js");
 const { encryptToken } = await import("../src/utils/tokenCipher.js");
 const { createApp, default: unusedServer } = await import("../src/app.js");
@@ -2579,6 +2581,7 @@ test("site updates are published publicly and can only be managed by administrat
     category: "fixed",
     summary: "A test release note.",
     body: "Improved reliability.",
+    images: [{ url: "https://cdn.example.test/launcher-1.0.5.png", alt: "Launcher library", caption: "Updated library view." }],
     status: "published",
   };
   const forbidden = await player.request("/admin/site-updates", {
@@ -2597,9 +2600,58 @@ test("site updates are published publicly and can only be managed by administrat
   const detail = await guest.request(`/site-updates/${payload.slug}`);
   assert.equal(detail.status, 200);
   assert.equal(detail.body.data.version, "1.0.5");
+  assert.equal(detail.body.data.images[0].alt, "Launcher library");
+  const release = await guest.request("/site-updates/release/1.0.5");
+  assert.equal(release.status, 200, JSON.stringify(release.body));
+  assert.equal(release.body.data[0].images[0].caption, "Updated library view.");
   const removed = await admin.request(`/admin/site-updates/${created.body.data.id}`, {
     method: "DELETE",
   });
   assert.equal(removed.status, 200);
   assert.equal((await guest.request(`/site-updates/${payload.slug}`)).status, 404);
 });
+
+
+test("website page access can be restricted by an administrator without blocking native API clients", async () => {
+  assert(websiteOrigin, "integration environment must configure a frontend origin");
+  const publicStatus = await guest.request("/site-pages/access/games", { origin: websiteOrigin });
+  assert.equal(publicStatus.status, 200, JSON.stringify(publicStatus.body));
+  assert.equal(publicStatus.body.data.allowed, true);
+
+  const accessList = await admin.request("/admin/site-pages");
+  assert.equal(accessList.status, 200, JSON.stringify(accessList.body));
+  assert.equal(accessList.body.data.length, 21);
+
+  const changed = await admin.request("/admin/site-pages/games", {
+    method: "PATCH",
+    body: { restricted: true },
+  });
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  assert.equal(changed.body.data.restricted, true);
+
+  const blockedStatus = await guest.request("/site-pages/access/games", { origin: websiteOrigin });
+  assert.equal(blockedStatus.body.data.allowed, false);
+  const blockedContent = await guest.request("/games?page=1&limit=10", { origin: websiteOrigin });
+  assert.equal(blockedContent.status, 404);
+  assert.equal(blockedContent.body.error.code, "PAGE_UNAVAILABLE");
+
+  const hiddenSearch = await guest.request("/search?q=Free&page=1&limit=10", { origin: websiteOrigin });
+  assert.equal(hiddenSearch.status, 200);
+  assert.equal(hiddenSearch.body.data.items.some((item) => item.type === "game"), false);
+
+  const adminStatus = await admin.request("/site-pages/access/games", { origin: websiteOrigin });
+  assert.equal(adminStatus.body.data.allowed, true);
+  const adminContent = await admin.request("/games?page=1&limit=10", { origin: websiteOrigin });
+  assert.equal(adminContent.status, 200);
+
+  const nativeClient = client();
+  const nativeContent = await nativeClient.request("/games?page=1&limit=10");
+  assert.equal(nativeContent.status, 200);
+
+  const restored = await admin.request("/admin/site-pages/games", {
+    method: "PATCH",
+    body: { restricted: false },
+  });
+  assert.equal(restored.status, 200);
+});
+
