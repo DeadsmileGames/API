@@ -80,26 +80,25 @@ export async function sendCareerDecisionEmail({ to, username, jobTitle, approved
   const plainJobTitle = String(jobTitle || "").replace(/[\r\n\t]+/g, " ").trim();
   const plainUsername = String(username || "").replace(/[\r\n\t]+/g, " ").trim();
   const safeJobTitle = escapeHtml(plainJobTitle);
-  const safeUsername = escapeHtml(plainUsername);
   const subject = "About your application for: " + plainJobTitle;
   const copy = {
     en: {
       heading: "Your application update",
-      intro: "Hello" + (plainUsername ? " " + safeUsername : "") + ", thank you for your interest in Deadsmile Games.",
+      intro: "Hello" + (plainUsername ? " " + plainUsername : "") + ", thank you for your interest in Deadsmile Games.",
       sentence: "After reviewing your application, we have decided that you were:",
       contact: "For questions about this decision, contact us at deadsmilegames@gmail.com.",
       footer: "Recruitment communication · Deadsmile Games",
     },
     "pt-BR": {
       heading: "Atualização da sua candidatura",
-      intro: "Olá" + (plainUsername ? " " + safeUsername : "") + ", agradecemos seu interesse na Deadsmile Games.",
+      intro: "Olá" + (plainUsername ? " " + plainUsername : "") + ", agradecemos seu interesse na Deadsmile Games.",
       sentence: "Após avaliar sua candidatura, o resultado foi:",
       contact: "Em caso de dúvidas sobre esta decisão, entre em contato: deadsmilegames@gmail.com.",
       footer: "Comunicação de recrutamento · Deadsmile Games",
     },
     es: {
       heading: "Actualización de tu candidatura",
-      intro: "Hola" + (plainUsername ? " " + safeUsername : "") + ", gracias por tu interés en Deadsmile Games.",
+      intro: "Hola" + (plainUsername ? " " + plainUsername : "") + ", gracias por tu interés en Deadsmile Games.",
       sentence: "Después de revisar tu candidatura, el resultado es:",
       contact: "Si tienes preguntas sobre esta decisión, contáctanos en deadsmilegames@gmail.com.",
       footer: "Comunicación de contratación · Deadsmile Games",
