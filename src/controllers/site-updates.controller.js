@@ -39,7 +39,7 @@ export const adminCreate = asyncHandler(async (req, res) => {
   try {
     ({ rows } = await query(
     `INSERT INTO site_updates (slug,version,title,category,summary,body,status,created_by,published_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $7='published' THEN now() END)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $7::varchar='published' THEN now() END)
      RETURNING *`,
     [slug,d.version,d.title,d.category,d.summary,d.body,d.status,req.auth.userId],
     ));
@@ -57,7 +57,7 @@ export const adminUpdate = asyncHandler(async (req, res) => {
   try {
     ({ rows } = await query(
     `UPDATE site_updates SET slug=$1,version=$2,title=$3,category=$4,summary=$5,body=$6,status=$7,
-      published_at=CASE WHEN $7='published' THEN COALESCE(published_at,now()) ELSE published_at END,
+      published_at=CASE WHEN $7::varchar='published' THEN COALESCE(published_at,now()) ELSE published_at END,
       updated_at=now() WHERE id=$8 RETURNING *`,
     [slug,d.version,d.title,d.category,d.summary,d.body,d.status,req.params.id],
     ));
