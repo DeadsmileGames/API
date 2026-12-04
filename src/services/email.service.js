@@ -95,7 +95,7 @@ export async function sendCareerDecisionEmail({ to, username, jobTitle, approved
       intro: "Olá" + (username ? " " + safeUsername : "") + ", agradecemos seu interesse na Deadsmile Games.",
       sentence: "Após avaliar sua candidatura, decidimos que você foi:",
       approved: "APROVADO", rejected: "NÃO SELECIONADO",
-      contact: "Em caso de dúvidas sobre esta decisão, entre em contato: somiarigames@gmail.com.",
+      contact: "Em caso de dúvidas sobre esta decisão, entre em contato: deadsmilegames@gmail.com.",
       footer: "Comunicação de recrutamento · Deadsmile Games",
     },
     es: {
@@ -104,7 +104,7 @@ export async function sendCareerDecisionEmail({ to, username, jobTitle, approved
       intro: "Hola" + (username ? " " + safeUsername : "") + ", gracias por tu interés en Deadsmile Games.",
       sentence: "Después de revisar tu candidatura, hemos decidido que fuiste:",
       approved: "APROBADO", rejected: "NO SELECCIONADO",
-      contact: "Si tienes preguntas sobre esta decisión, contáctanos en somiarigames@gmail.com.",
+      contact: "Si tienes preguntas sobre esta decisión, contáctanos en deadsmilegames@gmail.com.",
       footer: "Comunicación de contratación · Deadsmile Games",
     },
   }[language];
