@@ -57,6 +57,7 @@ export async function updateAccount(userId, payload) {
     nextUsername === currentUsername;
 
   await updateProfile(userId, {
+    fullName: payload.fullName ?? current.full_name ?? "",
     username: nextUsername,
     email: current.email,
     bio: payload.bio ?? current.bio,

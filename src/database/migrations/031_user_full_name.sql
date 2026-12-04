@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name varchar(80) NOT NULL DEFAULT '';

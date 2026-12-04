@@ -63,7 +63,7 @@ test("existing database migrates without changing historical checksums or losing
     );
     assert.equal(
       (await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count,
-      31,
+      32,
     );
     assert.equal(
       (
@@ -184,9 +184,10 @@ test("existing database migrates without changing historical checksums or losing
     );
     assert.deepEqual(
       (await db.query(
-        "SELECT column_name FROM information_schema.columns WHERE table_name='users' AND column_name='career_verified_at'",
+        "SELECT column_name FROM information_schema.columns WHERE table_name='users' AND column_name = ANY($1::text[]) ORDER BY column_name",
+        [["career_verified_at", "full_name"]],
       )).rows,
-      [{ column_name: "career_verified_at" }],
+      [{ column_name: "career_verified_at" }, { column_name: "full_name" }],
     );
     assert.deepEqual(
       (await db.query(

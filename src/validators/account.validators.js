@@ -29,6 +29,7 @@ const avatarUrl = z
 
 export const updateAccountSchema = z
   .object({
+    fullName: z.string().trim().max(80).optional(),
     username: z
       .string()
       .trim()

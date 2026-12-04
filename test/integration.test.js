@@ -2362,6 +2362,33 @@ test("registration rollout compatibility is opt-in and never stores partial acce
 });
 
 
+
+test("account profile updates persist the full name used by the launcher", async () => {
+  const updated = await player.request("/account", {
+    method: "PATCH",
+    body: {
+      fullName: "Player Display Name",
+      username: "player",
+      bio: "Profile edited from the launcher.",
+      websiteUrl: "https://player.example.test",
+      location: "Remote",
+    },
+  });
+  assert.equal(updated.status, 200, JSON.stringify(updated.body));
+  assert.equal(updated.body.data.fullName, "Player Display Name");
+  assert.equal(updated.body.data.bio, "Profile edited from the launcher.");
+  const persisted = (await pool.query(
+    "SELECT full_name, bio, website_url, location FROM users WHERE id=$1",
+    [userId],
+  )).rows[0];
+  assert.deepEqual(persisted, {
+    full_name: "Player Display Name",
+    bio: "Profile edited from the launcher.",
+    website_url: "https://player.example.test",
+    location: "Remote",
+  });
+});
+
 test("careers require a verified account, publish through admin and preserve application details", async () => {
   const slug = "integration-career-role";
   const job = {

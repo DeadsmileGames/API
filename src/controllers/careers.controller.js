@@ -136,13 +136,17 @@ export const adminListApplications = asyncHandler(async (_req, res) => {
 });
 
 export const adminDecideApplication = asyncHandler(async (req, res) => {
-  const client = await directPool.connect();
+  let client = null;
+  let stage = "database_connect";
   const lockKey = `career-application:${req.params.id}`;
   let locked = false;
   let inTransaction = false;
   try {
+    client = await directPool.connect();
+    stage = "advisory_lock";
     await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
     locked = true;
+    stage = "load_application";
 
     const { rows } = await client.query(
       `SELECT a.*, c.title AS job_title
@@ -170,6 +174,7 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
     if (!application.email) throw new AppError(409, "CONFLICT");
 
     // Do not hold a database transaction open while waiting for the email provider.
+    stage = "send_decision_email";
     await sendCareerDecisionEmail({
       to: application.email,
       username: application.full_name,
@@ -178,6 +183,7 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
       locale: res.locals.locale,
     });
 
+    stage = "begin_transaction";
     await client.query("BEGIN");
     inTransaction = true;
     if (decision === "approved") {
@@ -217,6 +223,7 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
         [application.id],
       );
     }
+    stage = "verify_decision";
     const updated = await client.query(
       "SELECT status, decision_email_sent_at FROM career_applications WHERE id = $1",
       [application.id],
@@ -224,16 +231,22 @@ export const adminDecideApplication = asyncHandler(async (req, res) => {
     if (!updated.rows[0] || updated.rows[0].status !== decision || !updated.rows[0].decision_email_sent_at) {
       throw new AppError(409, "CONFLICT");
     }
+    stage = "commit_transaction";
     await client.query("COMMIT");
     inTransaction = false;
+    stage = "send_response";
     sendSuccess(res, { id: application.id, status: decision, emailSent: true });
   } catch (error) {
-    if (inTransaction) await client.query("ROLLBACK").catch(() => {});
+    if (inTransaction && client) await client.query("ROLLBACK").catch(() => {});
+    if (error && typeof error === "object") {
+      error.operationContext = "career_decision";
+      error.operationStage = stage;
+    }
     throw error;
   } finally {
-    if (locked) {
+    if (client && locked) {
       await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]).catch(() => {});
     }
-    client.release();
+    client?.release();
   }
 });

@@ -135,6 +135,7 @@ export function sanitizeUser(user) {
     sharePlaytime: Boolean(user.share_playtime),
     shareAchievements: Boolean(user.share_achievements),
     username: user.username,
+    fullName: user.full_name || "",
     role: user.role,
     avatarUrl: user.avatar_url || null,
     bio: user.bio || "",
