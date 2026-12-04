@@ -77,7 +77,7 @@ export const adminCreateJob = asyncHandler(async (req, res) => {
     `INSERT INTO careers
       (slug,title,department,employment_type,work_mode,location,seniority,summary,description,
        responsibilities,requirements,benefits,status,created_by,published_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,CASE WHEN $13='published' THEN now() END)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,CASE WHEN $13::varchar='published' THEN now() END)
      RETURNING *`,
     [d.slug,d.title,d.department,d.employmentType,d.workMode,d.location,d.seniority,d.summary,
      d.description,d.responsibilities,d.requirements,d.benefits,d.status,req.auth.userId],
@@ -97,7 +97,7 @@ export const adminUpdateJob = asyncHandler(async (req, res) => {
     `UPDATE careers SET slug=$1,title=$2,department=$3,employment_type=$4,work_mode=$5,
       location=$6,seniority=$7,summary=$8,description=$9,responsibilities=$10,
       requirements=$11,benefits=$12,status=$13,
-      published_at=CASE WHEN $13='published' THEN COALESCE(published_at,now()) ELSE published_at END,
+      published_at=CASE WHEN $13::varchar='published' THEN COALESCE(published_at,now()) ELSE published_at END,
       updated_at=now()
       WHERE id=$14 RETURNING *`,
     [d.slug,d.title,d.department,d.employmentType,d.workMode,d.location,d.seniority,d.summary,
