@@ -1,4 +1,4 @@
-import { pool, query } from "../config/database.js";
+import { directPool, query } from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess } from "../utils/apiResponse.js";
@@ -137,7 +137,7 @@ export const adminListApplications = asyncHandler(async (_req, res) => {
 });
 
 export const adminDecideApplication = asyncHandler(async (req, res) => {
-  const client = await pool.connect();
+  const client = await directPool.connect();
   const lockKey = `career-application:${req.params.id}`;
   let locked = false;
   let inTransaction = false;
