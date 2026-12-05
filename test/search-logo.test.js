@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { toClientResult } from "../src/services/search.service.js";
+import { toClientResult } from "../src/utils/clientSearchResult.js";
 
 test("search results expose the registered game logo separately from cover art", () => {
   const item = toClientResult({
