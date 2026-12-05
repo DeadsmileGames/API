@@ -1,4 +1,4 @@
-import { normalizeSearchQuery, normalizeSearchText } from "../utils/searchNormalization.js";
+import { normalizeSearchQuery, normalizeSearchText, SEARCH_MONTHS } from "../utils/searchNormalization.js";
 
 const PORTUGUESE_MARKERS = /[ãõç]|\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jogo|jogos|gratis|gratuito|gratuita|terror|acao|aventura|corrida|estrategia|simulacao|noticia|noticias|artigo|artigos|trilha|musica|lancamento|lancamentos|jogabilidade|computador|biblioteca|novidades|cachorro|cachorros|cao|caes|assista|assistir|assista|breve)\b/iu;
 const SPANISH_MARKERS = /[ñ¿¡]|\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|juego|juegos|gratis|gratuito|gratuita|terror|accion|aventura|carreras|estrategia|simulacion|noticia|noticias|articulo|articulos|banda|sonora|lanzamiento|jugabilidad|ordenador|pantalla|novedades|perro|perros|disparo|assista|mira|mirar|proximamente|desarrollo)\b/iu;
@@ -25,5 +25,9 @@ export async function expandSearchQueries(query, language = "en") {
   const normalized = normalizeSearchQuery(original, queryLanguage);
   if (!normalized.terms.length || !normalized.normalizedQuery) return [];
 
-  return [{ query: normalized.normalizedQuery, language: "en" }];
+  const canonicalTerms = new Set(["game", "games", "video", "videos", "news", "article", "articles", "trailer", "trailers", "soundtrack", "soundtracks", "music", "free", "paid", "windows", "macos", "linux", "released", "announced", "in_development", "horror", "action", "adventure", "racing", "strategy", "simulation", "sports", "platformer", "shooter", "dog", "dogs", "shot", "watch"]);
+  const hasCanonicalTerm = normalized.terms.some((term) => canonicalTerms.has(term));
+  const hasCanonicalMonth = SEARCH_MONTHS.some(({ canonical }) => normalized.terms.includes(canonical));
+  const resultLanguage = hasCanonicalTerm || hasCanonicalMonth ? "en" : queryLanguage;
+  return [{ query: normalized.normalizedQuery, language: resultLanguage }];
 }
