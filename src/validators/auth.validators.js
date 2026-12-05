@@ -118,6 +118,19 @@ export const launcherExchangeSchema = z
   })
   .strict();
 
+export const launcherCompleteSchema = z
+  .object({
+    state: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Invalid launcher state."),
+  })
+  .strict();
+
+export const launcherStatusSchema = z
+  .object({
+    state: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Invalid launcher state."),
+    codeChallenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Invalid PKCE challenge."),
+  })
+  .strict();
+
 export const legalAcceptanceSchema = z
   .object({
     termsAccepted: z.literal(true),
