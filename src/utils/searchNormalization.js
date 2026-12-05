@@ -20,6 +20,8 @@ const MAX_SEARCH_TERMS = 10;
 const SEARCH_SYNONYMS = {
   en: {
     freeware: "free", freebies: "free", "free-to-play": "free", upcoming: "announced", "coming-soon": "announced",
+    terror: "horror", tiro: "shot", disparo: "shot", cachorro: "dog", perro: "dog",
+    assista: "watch", assistir: "watch", assistindo: "watch", mira: "watch", mirar: "watch",
     released: "released", launch: "released", launches: "released", "release-date": "released",
     pc: "windows", computer: "windows", mac: "macos", "mac-os": "macos",
     horror: "horror", scary: "horror", scarygames: "horror",
@@ -38,6 +40,8 @@ const SEARCH_SYNONYMS = {
     lancamento: "released", lancamentos: "released", lancado: "released", lancada: "released", lancados: "released", lancadas: "released",
     desenvolvimento: "in_development", anunciado: "announced", anunciada: "announced", anunciados: "announced", anunciadas: "announced",
     pc: "windows", computador: "windows", mac: "macos", linux: "linux",
+    tiro: "shot", disparo: "shot", cachorro: "dog", cao: "dog", caes: "dogs", perro: "dog",
+    assista: "watch", assistir: "watch", assistindo: "watch", veja: "watch", ver: "watch",
   },
   es: {
     juego: "game", juegos: "games", video: "videos", videos: "videos", noticia: "news", noticias: "news", articulo: "article", articulos: "articles",
@@ -48,6 +52,8 @@ const SEARCH_SYNONYMS = {
     lanzamiento: "released", lanzamientos: "released", lanzado: "released", lanzada: "released",
     desarrollo: "in_development", anunciado: "announced", anunciada: "announced", anunciados: "announced", anunciadas: "announced",
     pc: "windows", ordenador: "windows", computadora: "windows", mac: "macos", linux: "linux",
+    tiro: "shot", disparo: "shot", perro: "dog", perros: "dogs", cachorro: "dog",
+    mira: "watch", mirar: "watch", mire: "watch", miren: "watch", vea: "watch", vean: "watch", viendo: "watch", ver: "watch",
   },
 };
 
