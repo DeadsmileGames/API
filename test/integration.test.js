@@ -19,6 +19,8 @@ const storeCatalog = JSON.parse(
 );
 const db = await PGlite.create({ extensions: { pg_trgm } });
 await db.exec(await readFile(new URL("../src/database/schema.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../src/database/migrations/030_launcher_auth_handoff.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../src/database/migrations/031_launcher_auth_completion.sql", import.meta.url), "utf8"));
 const socket = new PGLiteSocketServer({
   db,
   port: 0,
@@ -144,6 +146,7 @@ function client() {
       rawBody,
       forwardedFor,
       origin,
+      userAgent,
       retryCsrf = true,
     } = {}) {
       if (method !== "GET" && csrf && !token) {
@@ -160,6 +163,7 @@ function client() {
           "Accept-Language": language,
           ...(forwardedFor ? { "X-Vercel-Forwarded-For": forwardedFor } : {}),
           ...(origin ? { Origin: origin } : {}),
+          ...(userAgent ? { "User-Agent": userAgent } : {}),
           ...(body !== undefined || rawBody ? { "Content-Type": "application/json" } : {}),
           ...(method !== "GET" && csrf ? { "X-CSRF-Token": token } : {}),
         },
@@ -190,6 +194,7 @@ function client() {
           rawBody,
           forwardedFor,
           origin,
+          userAgent,
           retryCsrf: false,
         });
       }
@@ -261,6 +266,92 @@ test("Windows launcher login uses an HttpOnly server session cookie", async () =
   );
   const me = await launcher.request("/auth/me");
   assert.equal(me.status, 200, JSON.stringify(me.body));
+});
+
+test("browser handoff stays pending until the authenticated launcher confirms sign-in", async () => {
+  const { createHash, randomBytes } = await import("node:crypto");
+  const origin = "https://deadsmilegames.onrender.com";
+  const userAgent = "Deadsmile-Games-Launcher/1.0.7";
+  const state = randomBytes(32).toString("base64url");
+  const verifier = randomBytes(32).toString("base64url");
+  const codeChallenge = createHash("sha256").update(verifier).digest("base64url");
+
+  const website = client();
+  await website.login("player", { origin });
+  const authorized = await website.request("/auth/launcher/authorize", {
+    method: "POST",
+    origin,
+    body: { state, codeChallenge },
+  });
+  assert.equal(authorized.status, 200, JSON.stringify(authorized.body));
+  const callback = new URL(authorized.body.data.callbackUrl);
+  assert.equal(callback.protocol, "deadsmile:");
+  assert.equal(callback.hostname, "auth");
+  assert.equal(callback.pathname, "/callback");
+  const code = callback.searchParams.get("code");
+  assert.match(code, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(callback.searchParams.get("state"), state);
+
+  const statusPayload = { state, codeChallenge };
+  const beforeExchange = await guest.request("/auth/launcher/status", {
+    method: "POST",
+    body: statusPayload,
+  });
+  assert.equal(beforeExchange.status, 200, JSON.stringify(beforeExchange.body));
+  assert.equal(beforeExchange.body.data.status, "pending");
+
+  const launcher = client();
+  const exchanged = await launcher.request("/auth/launcher/exchange", {
+    method: "POST",
+    userAgent,
+    body: { code, state, codeVerifier: verifier },
+  });
+  assert.equal(exchanged.status, 200, JSON.stringify(exchanged.body));
+  const me = await launcher.request("/auth/me", { userAgent });
+  assert.equal(me.status, 200, JSON.stringify(me.body));
+  assert.equal(me.body.data.id, userId);
+
+  const afterExchange = await guest.request("/auth/launcher/status", {
+    method: "POST",
+    body: statusPayload,
+  });
+  assert.equal(afterExchange.body.data.status, "pending");
+
+  const browserCannotConfirm = await website.request("/auth/launcher/complete", {
+    method: "POST",
+    origin,
+    body: { state },
+  });
+  assert.equal(browserCannotConfirm.status, 403);
+  assert.equal(browserCannotConfirm.body.error.code, "FORBIDDEN");
+
+  const stillPending = await guest.request("/auth/launcher/status", {
+    method: "POST",
+    body: statusPayload,
+  });
+  assert.equal(stillPending.body.data.status, "pending");
+
+  const completed = await launcher.request("/auth/launcher/complete", {
+    method: "POST",
+    userAgent,
+    body: { state },
+  });
+  assert.equal(completed.status, 200, JSON.stringify(completed.body));
+  assert.equal(completed.body.data.completed, true);
+
+  const finalStatus = await guest.request("/auth/launcher/status", {
+    method: "POST",
+    body: statusPayload,
+  });
+  assert.equal(finalStatus.status, 200, JSON.stringify(finalStatus.body));
+  assert.equal(finalStatus.body.data.status, "completed");
+
+  const replay = await launcher.request("/auth/launcher/exchange", {
+    method: "POST",
+    userAgent,
+    body: { code, state, codeVerifier: verifier },
+  });
+  assert.equal(replay.status, 401);
 });
 
 test("website accounts with stale legal acceptance must renew before protected actions", async () => {
