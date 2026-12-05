@@ -876,16 +876,22 @@ test("only the reserved Deadsmile and luxjson accounts can configure verified pu
     await pool.query("UPDATE users SET username='other', profile_banner_url=NULL WHERE id=$1", [otherId]);
   }
 });
-test("public profile hides exact last-played time when playtime sharing is disabled", async () => {
+test("public profile hides exact last-played time and exposes a separate game logo", async () => {
   const previous = await pool.query(
     "SELECT share_game_activity,share_playtime FROM users WHERE id=$1",
     [userId],
   );
+  const previousLogo = await pool.query(
+    "SELECT logo_image FROM games WHERE id=$1",
+    [freeId],
+  );
+  const registeredLogo = "https://cdn.example.test/profiles/free-game-logo.svg";
   try {
     await pool.query(
       "UPDATE users SET share_game_activity=true,share_playtime=false WHERE id=$1",
       [userId],
     );
+    await pool.query("UPDATE games SET logo_image=$2 WHERE id=$1", [freeId, registeredLogo]);
     await pool.query(
       `INSERT INTO game_activity(user_id,game_id,total_ms,sessions,last_played_at,public)
        VALUES($1,$2,3600000,3,now()-interval '1 hour',true)
@@ -899,6 +905,7 @@ test("public profile hides exact last-played time when playtime sharing is disab
     assert.equal(result.status, 200, JSON.stringify(result.body));
     let game = result.body.data.recentGames.find((item) => item.id === freeId);
     assert(game);
+    assert.equal(game.logoImage, registeredLogo);
     assert.equal(game.totalMs, null);
     assert.equal(game.sessions, null);
     assert.equal(game.lastPlayedAt, null);
@@ -912,6 +919,7 @@ test("public profile hides exact last-played time when playtime sharing is disab
     assert.equal(typeof game.lastPlayedAt, "string");
   } finally {
     await pool.query("DELETE FROM game_activity WHERE user_id=$1 AND game_id=$2", [userId, freeId]);
+    await pool.query("UPDATE games SET logo_image=$2 WHERE id=$1", [freeId, previousLogo.rows[0].logo_image]);
     await pool.query(
       "UPDATE users SET share_game_activity=$2,share_playtime=$3 WHERE id=$1",
       [userId, previous.rows[0].share_game_activity, previous.rows[0].share_playtime],

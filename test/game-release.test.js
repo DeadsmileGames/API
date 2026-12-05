@@ -78,3 +78,37 @@ test("the end of pre-registration never unlocks game downloads before launch", (
     true,
   );
 });
+
+
+test("public game data exposes an optional separately registered logo image", () => {
+  const game = toClientGame({
+    id: "00000000-0000-4000-8000-000000000002",
+    title: "Logo Game",
+    slug: "logo-game",
+    short_description: "A game with a registered logo",
+    status: "released",
+    release_date: "2026-01-01",
+    access_type: "free",
+    logo_image: "https://cdn.example.test/games/logo-game/logo.svg",
+    genres: [],
+    platforms: [],
+  });
+
+  assert.equal(game.logoImage, "https://cdn.example.test/games/logo-game/logo.svg");
+});
+
+test("public game data leaves logo image empty when no logo is registered", () => {
+  const game = toClientGame({
+    id: "00000000-0000-4000-8000-000000000003",
+    title: "No Logo Game",
+    slug: "no-logo-game",
+    short_description: "A game without a registered logo",
+    status: "announced",
+    access_type: "free",
+    logo_image: null,
+    genres: [],
+    platforms: [],
+  });
+
+  assert.equal(game.logoImage, null);
+});
