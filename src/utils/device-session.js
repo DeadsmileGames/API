@@ -21,7 +21,7 @@ export function attachDeviceSession(req) {
     refererOrigin = null;
   }
 
-  const isLauncher = origin === "deadsmile-app://launcher";
+  const isLauncher = origin === "deadsmile-app://launcher" || /^Deadsmile-Games-Launcher\//i.test(userAgent);
   const isWebsite = env.frontendOrigins.includes(origin) || env.frontendOrigins.includes(refererOrigin);
 
   req.session.device = {
