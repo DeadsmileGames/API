@@ -1,7 +1,7 @@
 import { searchSite } from "../repositories/search.repository.js";
 import { expandSearchQueries } from "./searchTranslation.service.js";
 
-function toClientResult(row) {
+export function toClientResult(row) {
   const item = {
     type: row.type,
     id: row.id,
@@ -15,6 +15,7 @@ function toClientResult(row) {
 
   if (row.type === "game") {
     item.coverImage = row.image || null;
+    item.logoImage = row.logo_image || null;
     item.shortDescription = row.description || "";
   }
 
