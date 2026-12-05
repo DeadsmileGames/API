@@ -58,3 +58,13 @@ test("a conversational query with no searchable terms returns an empty result wi
   const result = await searchSite({ q: "quero por favor me mostrar", language: "pt-BR", page: 1, limit: 10 });
   assert.deepEqual(result, { items: [], total: 0 });
 });
+test("SQL-looking search input is treated as data and does not broaden results", async () => {
+  const result = await searchSite({
+    q: "' OR 1=1 --",
+    language: "en",
+    page: 1,
+    limit: 10,
+  });
+  assert.equal(result.total, 0);
+  assert.deepEqual(result.items, []);
+});
