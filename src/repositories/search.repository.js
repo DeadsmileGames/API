@@ -71,7 +71,6 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
           g.status,
           g.access_type,
           COALESCE(to_char(g.release_date, 'YYYY-MM-DD'), ''),
-          'release',
           (
             SELECT string_agg(gn.name, ' ')
             FROM game_genres gg
