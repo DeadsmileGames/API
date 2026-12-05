@@ -61,9 +61,12 @@ test("existing database migrates without changing historical checksums or losing
       ),
       "original-save",
     );
+    const migrationCount = (
+      await readdir(new URL("../src/database/migrations/", import.meta.url))
+    ).filter((name) => name.endsWith(".sql")).length;
     assert.equal(
-      (await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count,
-      30,
+      Number((await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count),
+      migrationCount,
     );
     assert.equal(
       (
@@ -72,6 +75,16 @@ test("existing database migrates without changing historical checksums or losing
         )
       ).rows[0].present,
       true,
+    );
+    assert.equal(
+      (await db.query("SELECT to_regclass('public.launcher_auth_codes') AS name")).rows[0].name,
+      "launcher_auth_codes",
+    );
+    assert.deepEqual(
+      (await db.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'launcher_auth_codes' ORDER BY column_name",
+      )).rows.map((row) => row.column_name),
+      ["code_challenge", "code_hash", "created_at", "expires_at", "state_hash", "user_id"],
     );
     assert.equal(
       (await db.query("SELECT to_regclass('public.user_legal_acceptances') AS name")).rows[0].name,
