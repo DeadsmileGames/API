@@ -77,6 +77,7 @@ export async function createGame({
   releaseDate,
   heroImage,
   coverImage,
+  logoImage,
   purchaseUrl,
   downloadUrl,
   itchGameId,
@@ -105,11 +106,11 @@ export async function createGame({
     const gameResult = await client.query(
       `INSERT INTO games
         (title, slug, short_description, description, status,
-          release_date, hero_image, cover_image, trailer_url, featured,
+          release_date, hero_image, cover_image, logo_image, trailer_url, featured,
           purchase_url, download_url, itch_game_id, access_type, itch_url, microsoft_product_id, microsoft_badge_image,
           preorder_enabled, preorder_starts_at, preorder_ends_at, preorder_age_ratings, preorder_reward_type,
           preorder_reward_description, preorder_reward_zip, preorder_reward_wallpapers)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21::jsonb, $22, $23, $24, $25::jsonb)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22::jsonb, $23, $24, $25, $26::jsonb)
       RETURNING *`,
       [
         title,
@@ -120,6 +121,7 @@ export async function createGame({
         releaseDate || null,
         heroImage || null,
         coverImage || null,
+        logoImage || null,
         trailerUrl || null,
         !!featured,
         purchaseUrl || null,
@@ -241,6 +243,7 @@ export async function updateGame(
     releaseDate,
     heroImage,
     coverImage,
+  logoImage,
     purchaseUrl,
     downloadUrl,
     itchGameId,
@@ -277,17 +280,18 @@ export async function updateGame(
                  release_date = $7,
                  hero_image = $8,
                  cover_image = $9,
-                 trailer_url = $10,
-                 featured = $11,
-                 purchase_url = $12,
-                 download_url = $13,
-                 itch_game_id = $14, access_type = $15, itch_url = $16,
-                 microsoft_product_id = $17, microsoft_badge_image = $18,
-                 preorder_enabled = $19, preorder_starts_at = $20, preorder_ends_at = $21,
-                 preorder_age_ratings = $22::jsonb, preorder_reward_type = $23,
-                 preorder_reward_description = $24,
-                 preorder_reward_zip = COALESCE($25, preorder_reward_zip),
-                 preorder_reward_wallpapers = $26::jsonb, updated_at = now()
+                 logo_image = $10,
+                 trailer_url = $11,
+                 featured = $12,
+                 purchase_url = $13,
+                 download_url = $14,
+                 itch_game_id = $15, access_type = $16, itch_url = $17,
+                 microsoft_product_id = $18, microsoft_badge_image = $19,
+                 preorder_enabled = $20, preorder_starts_at = $21, preorder_ends_at = $22,
+                 preorder_age_ratings = $23::jsonb, preorder_reward_type = $24,
+                 preorder_reward_description = $25,
+                 preorder_reward_zip = COALESCE($26, preorder_reward_zip),
+                 preorder_reward_wallpapers = $27::jsonb, updated_at = now()
              WHERE id = $1
              RETURNING *`,
       [
@@ -300,6 +304,7 @@ export async function updateGame(
         releaseDate || null,
         heroImage || null,
         coverImage || null,
+        logoImage || null,
         trailerUrl || null,
         Boolean(featured),
         purchaseUrl || null,
