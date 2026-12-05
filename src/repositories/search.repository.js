@@ -182,7 +182,7 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
              )
              OR (
                type = 'video'
-               AND term IN ('trailer', 'trailers', 'video', 'videos', 'watch', 'watching', 'view', 'viewing')
+               AND term IN ('trailer', 'trailers', 'video', 'videos', 'watch', 'watching', 'view', 'viewing', 'soundtrack', 'soundtracks', 'music')
              )
              OR (type = 'game' AND term IN ('game', 'games'))
              OR (type = 'news' AND term IN ('news', 'article', 'articles'))
