@@ -29,20 +29,11 @@ const SEARCH_SYNONYMS = {
     juego: "game", juegos: "games", video: "videos", videos: "videos",
     noticia: "news", noticias: "news", articulo: "article", articulos: "articles",
     avance: "trailer", avances: "trailers", musica: "soundtrack", bandas: "soundtracks",
-    perro: "dog", perros: "dogs", gato: "cat", gatos: "cats", disparo: "shot", disparos: "shots",
-    accion: "action", aventura: "adventure", plataforma: "platform", terror: "horror",
-    lucha: "fighting", carreras: "racing", rompecabezas: "puzzle", estrategia: "strategy",
-    gratis: "free", gratuito: "free", gratuita: "free", descargar: "download",
   },
   "pt-BR": {
     jogo: "game", jogos: "games", video: "videos", videos: "videos",
     noticia: "news", noticias: "news", artigo: "article", artigos: "articles",
     trailer: "trailer", trailers: "trailers", musica: "soundtrack", trilha: "soundtrack", sonoras: "soundtracks",
-    cachorro: "dog", cachorros: "dogs", cao: "dog", caes: "dogs", gato: "cat", gatos: "cats",
-    tiro: "shot", tiros: "shots", acao: "action", aventura: "adventure", plataforma: "platform",
-    terror: "horror", luta: "fighting", corrida: "racing", corridas: "racing",
-    quebra: "puzzle", cabeca: "puzzle", estrategia: "strategy", gratis: "free",
-    gratuito: "free", gratuita: "free", baixar: "download", baixarjogo: "download",
   },
 };
 

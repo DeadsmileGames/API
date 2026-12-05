@@ -13,11 +13,6 @@ import * as controller from "../controllers/admin.controller.js";
 import * as platformController from "../controllers/admin-platform.controller.js";
 import * as specialThanksController from "../controllers/special-thanks.controller.js";
 import { specialThanksPostSchema } from "../validators/special-thanks.validators.js";
-import * as careersController from "../controllers/careers.controller.js";
-import * as siteUpdatesController from "../controllers/site-updates.controller.js";
-import { careerPostSchema, siteUpdatePostSchema, careerDecisionSchema } from "../validators/careers.validators.js";
-import { sitePageKeySchema, sitePageAccessSchema } from "../validators/site-pages.validators.js";
-import { adminListPageAccess, adminUpdatePageAccess } from "../services/sitePageAccess.service.js";
 import {
   achievementAdminSchema,
   betaSchema,
@@ -89,24 +84,6 @@ adminRouter.post(
   "/platform/incidents",
   validate(incidentSchema),
   platformController.incident,
-);
-
-adminRouter.get("/careers", careersController.adminListJobs);
-adminRouter.post("/careers", validate(careerPostSchema), careersController.adminCreateJob);
-adminRouter.put("/careers/:id", validate(adminIdSchema, "params"), validate(careerPostSchema), careersController.adminUpdateJob);
-adminRouter.delete("/careers/:id", validate(adminIdSchema, "params"), careersController.adminCloseJob);
-adminRouter.get("/careers/applications", careersController.adminListApplications);
-adminRouter.patch("/careers/applications/:id/decision", validate(adminIdSchema, "params"), validate(careerDecisionSchema), careersController.adminDecideApplication);
-adminRouter.get("/site-updates", siteUpdatesController.adminList);
-adminRouter.post("/site-updates", validate(siteUpdatePostSchema), siteUpdatesController.adminCreate);
-adminRouter.put("/site-updates/:id", validate(adminIdSchema, "params"), validate(siteUpdatePostSchema), siteUpdatesController.adminUpdate);
-adminRouter.delete("/site-updates/:id", validate(adminIdSchema, "params"), siteUpdatesController.adminDelete);
-adminRouter.get("/site-pages", adminListPageAccess);
-adminRouter.patch(
-  "/site-pages/:pageKey",
-  validate(sitePageKeySchema, "params"),
-  validate(sitePageAccessSchema),
-  adminUpdatePageAccess,
 );
 
 adminRouter.post(

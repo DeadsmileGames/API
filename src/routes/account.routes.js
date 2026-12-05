@@ -2,7 +2,6 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requirePageAccess } from "../services/sitePageAccess.service.js";
 import {
   updateAccountSchema,
   deleteAccountSchema,
@@ -44,10 +43,6 @@ function trustedFrontendOrigin(req, res, next) {
 }
 
 export const accountRouter = Router();
-const accountPageAccess = requirePageAccess("account");
-accountRouter.use((req, res, next) =>
-  req.path.startsWith("/profile/") ? next() : accountPageAccess(req, res, next),
-);
 accountRouter.use(rateLimit({
   windowMs: 60_000,
   limit: 300,
@@ -72,7 +67,6 @@ accountRouter.get("/sessions", requireAuth, listSessions);
 accountRouter.delete("/sessions/:deviceId", requireAuth, revokeSession);
 accountRouter.get(
   "/profile/:username",
-  requirePageAccess("publicProfile"),
   validate(publicProfileSchema, "params"),
   publicProfile,
 );

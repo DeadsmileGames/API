@@ -9,7 +9,6 @@ const originalFetch = globalThis.fetch;
 let revoked = false;
 let ownedKeysOverride = null;
 let calls = [];
-let brevoMessages = [];
 let storePaid = false;
 let storeOffline = false;
 const storeEdge = JSON.parse(
@@ -38,9 +37,7 @@ process.env.BREVO_API_KEY = "integration-test-brevo-key";
 process.env.RECAPTCHA_SECRET_KEY = "integration-test-recaptcha-secret";
 process.env.BREVO_SENDER_EMAIL = "noreply@example.test";
 process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
-const { pool, directPool, realtimePool } = await import("../src/config/database.js");
-const { env } = await import("../src/config/env.js");
-const websiteOrigin = env.frontendOrigins[0];
+const { pool } = await import("../src/config/database.js");
 const { hashPassword } = await import("../src/utils/password.js");
 const { encryptToken } = await import("../src/utils/tokenCipher.js");
 const { createApp, default: unusedServer } = await import("../src/app.js");
@@ -48,23 +45,10 @@ const app = createApp();
 const server = app.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
 const base = `http://127.0.0.1:${server.address().port}/api`;
-
-test("realtime LISTEN uses a dedicated connection pool", () => {
-  assert.notEqual(realtimePool, directPool);
-  assert.equal(realtimePool.options.max, 1);
-  if (directPool !== pool) assert.equal(directPool.options.max, 2);
-});
 globalThis.fetch = async (input, options) => {
   const url = String(input);
   if (url.startsWith(base)) return originalFetch(input, options);
-  if (url.startsWith("https://api.brevo.com/")) {
-    try {
-      brevoMessages.push(JSON.parse(options?.body || "{}"));
-    } catch {
-      brevoMessages.push(null);
-    }
-    return Response.json({ messageId: "integration-test-email" });
-  }
+  if (url.startsWith("https://api.brevo.com/")) return Response.json({ messageId: "preorder-email-test" });
   if (url === "https://www.google.com/recaptcha/api/siteverify") return Response.json({ success: true, hostname: "api.example.test" });
   calls.push(url);
   if (/^https:\/\/(?:storeedgefd\.dsx|displaycatalog)\.mp\.microsoft\.com\//.test(url)) {
@@ -230,7 +214,7 @@ function client() {
             termsAccepted: true,
             privacyAcknowledged: true,
             termsVersion: "terms-v2026-10-25",
-            privacyVersion: "privacy-v2026-12-04",
+            privacyVersion: "privacy-v2026-10-25",
           },
         });
         assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
@@ -306,7 +290,7 @@ test("website accounts with stale legal acceptance must renew before protected a
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-25",
-      privacyVersion: "privacy-v2026-12-04",
+      privacyVersion: "privacy-v2026-10-25",
     },
   });
   assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
@@ -681,8 +665,6 @@ test.after(async () => {
   globalThis.fetch = originalFetch;
   await new Promise((r) => server.close(r));
   unusedServer.close();
-  if (directPool !== pool) await directPool.end();
-  await realtimePool.end();
   await pool.end();
   await socket.stop();
   await db.close();
@@ -2080,7 +2062,7 @@ test("account deletion removes preorder PII and keeps only an unsubscribed newsl
   );
   await pool.query(
     `INSERT INTO user_legal_acceptances(user_id,terms_version,privacy_version,locale)
-     VALUES($1,'terms-v2026-10-25','privacy-v2026-12-04','en')`,
+     VALUES($1,'terms-v2026-10-25','privacy-v2026-10-25','en')`,
     [deletionUserId],
   );
 
@@ -2239,7 +2221,7 @@ test("registration requires explicit current document versions and persists the 
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-25",
-      privacyVersion: "privacy-v2026-12-04",
+      privacyVersion: "privacy-v2026-10-25",
     },
   });
   assert.equal(underage.status, 403);
@@ -2277,7 +2259,7 @@ test("registration requires explicit current document versions and persists the 
       termsAccepted: true,
       privacyAcknowledged: true,
       termsVersion: "terms-v2026-10-25",
-      privacyVersion: "privacy-v2026-12-04",
+      privacyVersion: "privacy-v2026-10-25",
     },
   });
   assert.equal(registered.status, 201, JSON.stringify(registered.body));
@@ -2303,7 +2285,7 @@ test("registration requires explicit current document versions and persists the 
   )).rows[0];
   assert(record);
   assert.equal(record.terms_version, "terms-v2026-10-25");
-  assert.equal(record.privacy_version, "privacy-v2026-12-04");
+  assert.equal(record.privacy_version, "privacy-v2026-10-25");
   assert.equal(record.locale, "es");
   assert(record.accepted_at instanceof Date || Boolean(record.accepted_at));
 });
@@ -2358,7 +2340,7 @@ test("registration rollout compatibility is opt-in and never stores partial acce
         termsAccepted: true,
         privacyAcknowledged: true,
         termsVersion: "terms-v2026-10-25",
-        privacyVersion: "privacy-v2026-12-04",
+        privacyVersion: "privacy-v2026-10-25",
       },
     });
     assert.equal(compatible.status, 201, JSON.stringify(compatible.body));
@@ -2370,292 +2352,3 @@ test("registration rollout compatibility is opt-in and never stores partial acce
     process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
   }
 });
-
-
-
-test("account profile updates persist the full name used by the launcher", async () => {
-  const updated = await player.request("/account", {
-    method: "PATCH",
-    body: {
-      fullName: "Player Display Name",
-      username: "player",
-      bio: "Profile edited from the launcher.",
-      websiteUrl: "https://player.example.test",
-      location: "Remote",
-    },
-  });
-  assert.equal(updated.status, 200, JSON.stringify(updated.body));
-  assert.equal(updated.body.data.fullName, "Player Display Name");
-  assert.equal(updated.body.data.bio, "Profile edited from the launcher.");
-  const persisted = (await pool.query(
-    "SELECT full_name, bio, website_url, location FROM users WHERE id=$1",
-    [userId],
-  )).rows[0];
-  assert.deepEqual(persisted, {
-    full_name: "Player Display Name",
-    bio: "Profile edited from the launcher.",
-    website_url: "https://player.example.test",
-    location: "Remote",
-  });
-});
-
-test("careers require a verified account, publish through admin and preserve application details", async () => {
-  const slug = "integration-career-role";
-  const job = {
-    slug,
-    title: "QA Test Engineer",
-    department: "Quality",
-    employmentType: "full_time",
-    workMode: "remote",
-    location: "Remote",
-    seniority: "Entry level",
-    summary: "Help ensure the quality of our games.",
-    description: "Work with the studio to test releases and improve reliability.",
-    responsibilities: "Plan and execute test cases.",
-    requirements: "Care about reliable games.",
-    benefits: "Remote-first collaboration.",
-    status: "published",
-  };
-
-  const forbidden = await guest.request("/admin/careers", {
-    method: "POST",
-    body: job,
-  });
-  assert.equal(forbidden.status, 401);
-
-  const created = await admin.request("/admin/careers", {
-    method: "POST",
-    body: job,
-  });
-  assert.equal(created.status, 201, JSON.stringify(created.body));
-  assert.equal(created.body.data.slug, slug);
-
-  const publicJobs = await guest.request("/careers");
-  assert.equal(publicJobs.status, 200);
-  assert(publicJobs.body.data.some((item) => item.slug === slug));
-
-  const anonymous = await guest.request(`/careers/${slug}/applications`, {
-    method: "POST",
-    body: {
-      fullName: "Guest Applicant",
-      location: "Remote",
-      linkedinUrl: "https://www.linkedin.com/in/guest-applicant",
-      privacyNoticeVersion: "privacy-v2026-12-04",
-    },
-  });
-  assert.equal(anonymous.status, 401);
-
-  const application = {
-    fullName: "Player Applicant",
-    phone: "+1 555 0100",
-    location: "Remote",
-    linkedinUrl: "https://www.linkedin.com/in/player-applicant",
-    portfolioUrl: "https://portfolio.example.test/player",
-    githubUrl: "https://github.com/player-applicant",
-    resumeUrl: "",
-    experience: "Gameplay QA and release testing.",
-    coverLetter: "I enjoy making games more reliable.",
-    privacyNoticeVersion: "privacy-v2026-12-04",
-  };
-  const submitted = await player.request(`/careers/${slug}/applications`, {
-    method: "POST",
-    body: application,
-  });
-  assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
-  const saved = (await pool.query(
-    "SELECT user_id,email,full_name,linkedin_url,privacy_notice_version FROM career_applications WHERE id=$1",
-    [submitted.body.data.id],
-  )).rows[0];
-  assert.equal(saved.user_id, userId);
-  assert.equal(saved.email, "player@example.test");
-  assert.equal(saved.full_name, "Player Applicant");
-  assert.equal(saved.linkedin_url, application.linkedinUrl);
-  assert.equal(saved.privacy_notice_version, "privacy-v2026-12-04");
-
-  const duplicate = await player.request(`/careers/${slug}/applications`, {
-    method: "POST",
-    body: application,
-  });
-  assert.equal(duplicate.status, 409);
-
-  const applications = await admin.request("/admin/careers/applications");
-  assert.equal(applications.status, 200);
-  assert(applications.body.data.some((item) => item.id === submitted.body.data.id));
-});
-
-test("career decisions notify applicants before anonymizing or verifying their profile", async () => {
-  const jobs = await admin.request("/admin/careers");
-  const career = jobs.body.data.find((item) => item.slug === "integration-career-role");
-  assert(career);
-
-  const rejectedPayload = {
-    fullName: "Rejected Applicant",
-    location: "Remote",
-    linkedinUrl: "https://www.linkedin.com/in/rejected-applicant",
-    privacyNoticeVersion: "privacy-v2026-12-04",
-  };
-  const rejectedApplication = await player.request("/careers/integration-career-role/applications", {
-    method: "POST",
-    body: rejectedPayload,
-  });
-  // The first test already submitted an application for this account and role.
-  assert.equal(rejectedApplication.status, 409);
-
-  const secondJob = await admin.request("/admin/careers", {
-    method: "POST",
-    body: {
-      slug: "integration-rejection-role",
-      title: "Rejection QA Role",
-      department: "Quality",
-      employmentType: "contract",
-      workMode: "remote",
-      location: "Remote",
-      seniority: "Junior",
-      summary: "Test rejection handling.",
-      description: "Test rejection handling.",
-      status: "published",
-    },
-  });
-  assert.equal(secondJob.status, 201, JSON.stringify(secondJob.body));
-
-  const rejected = await player.request("/careers/integration-rejection-role/applications", {
-    method: "POST",
-    body: rejectedPayload,
-  });
-  assert.equal(rejected.status, 201, JSON.stringify(rejected.body));
-  const messagesBefore = brevoMessages.length;
-  const rejectedDecision = await admin.request(
-    `/admin/careers/applications/${rejected.body.data.id}/decision`,
-    { method: "PATCH", body: { decision: "rejected" } },
-  );
-  assert.equal(rejectedDecision.status, 200, JSON.stringify(rejectedDecision.body));
-  const rejectionEmail = brevoMessages.slice(messagesBefore).at(-1);
-  assert.equal(rejectionEmail?.subject, "About your application for: Rejection QA Role");
-  assert.match(rejectionEmail?.htmlContent || "", /REJECTED/);
-  const erased = (await pool.query(
-    "SELECT status,email,full_name,phone,linkedin_url,cover_letter,decision_email_sent_at,anonymized_at FROM career_applications WHERE id=$1",
-    [rejected.body.data.id],
-  )).rows[0];
-  assert.equal(erased.status, "rejected");
-  for (const field of ["email","full_name","phone","linkedin_url","cover_letter"]) assert.equal(erased[field], null);
-  assert(erased.decision_email_sent_at);
-  assert(erased.anonymized_at);
-
-  const anonymizedHistory = await admin.request("/admin/careers/applications");
-  const historyEntry = anonymizedHistory.body.data.find((item) => item.id === rejected.body.data.id);
-  assert(historyEntry);
-  assert.equal(historyEntry.status, "rejected");
-  assert.equal(historyEntry.full_name, null);
-  assert.equal(historyEntry.email, null);
-  assert.equal(historyEntry.user_id, null);
-
-  const approved = await other.request("/careers/integration-career-role/applications", {
-    method: "POST",
-    body: {
-      fullName: "Approved Applicant",
-      location: "Remote",
-      githubUrl: "https://github.com/approved-applicant",
-      privacyNoticeVersion: "privacy-v2026-12-04",
-    },
-  });
-  assert.equal(approved.status, 201, JSON.stringify(approved.body));
-  const beforeApprovalMail = brevoMessages.length;
-  const approvedDecision = await admin.request(
-    `/admin/careers/applications/${approved.body.data.id}/decision`,
-    { method: "PATCH", body: { decision: "approved" } },
-  );
-  assert.equal(approvedDecision.status, 200, JSON.stringify(approvedDecision.body));
-  const approvalEmail = brevoMessages.slice(beforeApprovalMail).at(-1);
-  assert.equal(approvalEmail?.subject, "About your application for: QA Test Engineer");
-  assert.match(approvalEmail?.htmlContent || "", /APPROVED/);
-  const profile = await guest.request("/account/profile/other");
-  assert.equal(profile.status, 200, JSON.stringify(profile.body));
-  assert.equal(profile.body.data.isVerified, true);
-});
-
-test("site updates are published publicly and can only be managed by administrators", async () => {
-  const payload = {
-    slug: "integration-site-update",
-    version: "1.0.5",
-    title: "Integration site update",
-    category: "fixed",
-    summary: "A test release note.",
-    body: "Improved reliability.",
-    images: [{ url: "https://cdn.example.test/launcher-1.0.5.png", alt: "Launcher library", caption: "Updated library view." }],
-    status: "published",
-  };
-  const forbidden = await player.request("/admin/site-updates", {
-    method: "POST",
-    body: payload,
-  });
-  assert.equal(forbidden.status, 403);
-  const created = await admin.request("/admin/site-updates", {
-    method: "POST",
-    body: payload,
-  });
-  assert.equal(created.status, 201, JSON.stringify(created.body));
-  const publicList = await guest.request("/site-updates");
-  assert.equal(publicList.status, 200);
-  assert(publicList.body.data.some((item) => item.slug === payload.slug));
-  const detail = await guest.request(`/site-updates/${payload.slug}`);
-  assert.equal(detail.status, 200);
-  assert.equal(detail.body.data.version, "1.0.5");
-  assert.equal(detail.body.data.images[0].alt, "Launcher library");
-  const release = await guest.request("/site-updates/release/1.0.5");
-  assert.equal(release.status, 200, JSON.stringify(release.body));
-  assert.equal(release.body.data[0].images[0].caption, "Updated library view.");
-  const removed = await admin.request(`/admin/site-updates/${created.body.data.id}`, {
-    method: "DELETE",
-  });
-  assert.equal(removed.status, 200);
-  assert.equal((await guest.request(`/site-updates/${payload.slug}`)).status, 404);
-});
-
-
-test("website page access can be restricted by an administrator without blocking native API clients", async () => {
-  assert(websiteOrigin, "integration environment must configure a frontend origin");
-  const publicStatus = await guest.request("/site-pages/access/games", { origin: websiteOrigin });
-  assert.equal(publicStatus.status, 200, JSON.stringify(publicStatus.body));
-  assert.equal(publicStatus.body.data.allowed, true);
-
-  const accessList = await admin.request("/admin/site-pages");
-  assert.equal(accessList.status, 200, JSON.stringify(accessList.body));
-  assert.equal(accessList.body.data.length, 21);
-
-  const changed = await admin.request("/admin/site-pages/games", {
-    method: "PATCH",
-    body: { restricted: true },
-  });
-  assert.equal(changed.status, 200, JSON.stringify(changed.body));
-  assert.equal(changed.body.data.restricted, true);
-
-  const blockedStatus = await guest.request("/site-pages/access/games", { origin: websiteOrigin });
-  assert.equal(blockedStatus.body.data.allowed, false);
-  const blockedContent = await guest.request("/games?page=1&limit=10", { origin: websiteOrigin });
-  assert.equal(blockedContent.status, 404);
-  assert.equal(blockedContent.body.error.code, "PAGE_UNAVAILABLE");
-
-  const hiddenSearch = await guest.request("/search?q=Free&page=1&limit=10", { origin: websiteOrigin });
-  assert.equal(hiddenSearch.status, 200);
-  assert.equal(hiddenSearch.body.data.items.some((item) => item.type === "game"), false);
-
-  const adminStatus = await admin.request("/site-pages/access/games", { origin: websiteOrigin });
-  assert.equal(adminStatus.body.data.allowed, true);
-  const adminContent = await admin.request("/games?page=1&limit=10", { origin: websiteOrigin });
-  assert.equal(adminContent.status, 200);
-
-  const blockedPreorder = await guest.request("/preorders/demo-game/status", { origin: websiteOrigin });
-  assert.equal(blockedPreorder.status, 404);
-  assert.equal(blockedPreorder.body.error.code, "PAGE_UNAVAILABLE");
-
-  const nativeClient = client();
-  const nativeContent = await nativeClient.request("/games?page=1&limit=10");
-  assert.equal(nativeContent.status, 200);
-
-  const restored = await admin.request("/admin/site-pages/games", {
-    method: "PATCH",
-    body: { restricted: false },
-  });
-  assert.equal(restored.status, 200);
-});
-
