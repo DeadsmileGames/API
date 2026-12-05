@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { after, test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
@@ -67,4 +67,9 @@ test("SQL-looking search input is treated as data and does not broaden results",
   });
   assert.equal(result.total, 0);
   assert.deepEqual(result.items, []);
+});
+after(async () => {
+  await pool.end();
+  await socket.stop();
+  await db.close();
 });
