@@ -98,6 +98,7 @@ export async function getPublicProfile(username) {
       slug: item.slug,
       coverImage: item.cover_image,
       heroImage: item.hero_image,
+      logoImage: item.logo_image || null,
       purchaseUrl: item.purchase_url,
       totalMs: user.share_playtime ? Number(item.total_ms) : null,
 
