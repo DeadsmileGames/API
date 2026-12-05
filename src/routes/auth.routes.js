@@ -17,6 +17,8 @@ import {
   registerSchema,
   loginSchema,
   launcherLoginSchema,
+  launcherAuthorizeSchema,
+  launcherExchangeSchema,
   legalAcceptanceSchema,
 } from "../validators/auth.validators.js";
 
@@ -29,6 +31,8 @@ import {
   register,
   login,
   launcherLogin,
+  authorizeLauncher,
+  exchangeLauncher,
   logout,
   me,
   verifyTwoFactor,
@@ -116,6 +120,35 @@ authRouter.post(
   validate(launcherLoginSchema),
   launcherLogin,
 );
+authRouter.post(
+  "/launcher/authorize",
+  rateLimit({
+    windowMs: 60_000,
+    limit: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test",
+    handler: (_req, res) => sendError(res, 429, "RATE_LIMITED"),
+  }),
+  requireAuth,
+  validate(launcherAuthorizeSchema),
+  authorizeLauncher,
+);
+
+authRouter.post(
+  "/launcher/exchange",
+  rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === "test",
+    handler: (_req, res) => sendError(res, 429, "RATE_LIMITED"),
+  }),
+  validate(launcherExchangeSchema),
+  exchangeLauncher,
+);
+
 authRouter.post("/logout", rateLimit({
     windowMs: 60_000,
     limit: 60,
