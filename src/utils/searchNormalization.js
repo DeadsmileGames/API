@@ -97,21 +97,14 @@ export function normalizeSearchText(value) {
     .replace(/\s+/g, " ");
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\function applyPhraseSynonyms(normalized, language) {
-  const phrases = [...(PHRASE_SYNONYMS[language] || [])].sort((a, b) => b[0].length - a[0].length);
-  return phrases.reduce((value, [phrase, replacement]) => value.replaceAll(phrase, replacement), normalized);
-}");
-}
-
 function applyPhraseSynonyms(normalized, language) {
   const phrases = [...(PHRASE_SYNONYMS[language] || [])].sort((a, b) => b[0].length - a[0].length);
   return phrases.reduce((value, [phrase, replacement]) => {
-    const pattern = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, "g");
-    return value.replace(pattern, replacement);
+    // Phrase entries are fixed application-owned words; match whole tokens only.
+    const pattern = new RegExp("(^|\\s)" + phrase + "(?=\\s|$)", "g");
+    return value.replace(pattern, (_match, prefix) => prefix + replacement);
   }, normalized);
 }
-
 export function normalizeSearchQuery(value, language = "en") {
   const sourceLanguage = Object.hasOwn(SEARCH_SYNONYMS, language) ? language : "en";
   const normalized = applyPhraseSynonyms(normalizeSearchText(value), sourceLanguage);
