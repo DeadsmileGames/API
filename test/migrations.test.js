@@ -61,9 +61,12 @@ test("existing database migrates without changing historical checksums or losing
       ),
       "original-save",
     );
+    const migrationCount = (
+      await readdir(new URL("../src/database/migrations/", import.meta.url))
+    ).filter((name) => name.endsWith(".sql")).length;
     assert.equal(
-      (await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count,
-      30,
+      Number((await db.query("SELECT count(*) AS count FROM schema_migrations")).rows[0].count),
+      migrationCount,
     );
     assert.equal(
       (
