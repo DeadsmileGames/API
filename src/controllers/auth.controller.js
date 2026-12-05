@@ -25,7 +25,7 @@ import { verifyTotpLogin } from "../services/totp.service.js";
 
 import { AppError } from "../utils/AppError.js";
 import { recordLegalAcceptance } from "../repositories/users.repository.js";
-import { issueLauncherAuthCode, consumeLauncherAuthCode } from "../repositories/launcher-auth.repository.js";
+import { issueLauncherAuthCode, consumeLauncherAuthCode, completeLauncherAuth, getLauncherAuthStatus } from "../repositories/launcher-auth.repository.js";
 
 const TWO_FACTOR_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const TWO_FACTOR_MAX_ATTEMPTS = 5;
@@ -158,6 +158,28 @@ export const exchangeLauncher = asyncHandler(async (req, res) => {
   req.session.role = account.role;
   attachDeviceSession(req);
   return sendSuccess(res, account);
+});
+
+export const completeLauncher = asyncHandler(async (req, res) => {
+  if (req.session?.device?.client !== "launcher") {
+    throw new AppError(403, "FORBIDDEN");
+  }
+
+  const completed = await completeLauncherAuth({
+    state: req.body.state,
+    userId: req.auth.userId,
+  });
+  if (!completed) throw new AppError(409, "INVALID_REQUEST");
+
+  return sendSuccess(res, { completed: true });
+});
+
+export const launcherAuthStatus = asyncHandler(async (req, res) => {
+  const status = await getLauncherAuthStatus({
+    state: req.body.state,
+    codeChallenge: req.body.codeChallenge,
+  });
+  return sendSuccess(res, { status });
 });
 
 export const logout = asyncHandler(async (req, res) => {
