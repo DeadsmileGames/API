@@ -18,7 +18,6 @@ export function toClientGame(row, { includeDownload = false } = {}) {
     preorderEndsAt: row.preorder_ends_at || null,
     heroImage: row.hero_image,
     coverImage: row.cover_image,
-    logoImage: row.logo_image || null,
     trailerUrl: row.trailer_url,
     featured: row.featured,
     genres: row.genres || [],
