@@ -97,9 +97,19 @@ export function normalizeSearchText(value) {
     .replace(/\s+/g, " ");
 }
 
-function applyPhraseSynonyms(normalized, language) {
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\function applyPhraseSynonyms(normalized, language) {
   const phrases = [...(PHRASE_SYNONYMS[language] || [])].sort((a, b) => b[0].length - a[0].length);
   return phrases.reduce((value, [phrase, replacement]) => value.replaceAll(phrase, replacement), normalized);
+}");
+}
+
+function applyPhraseSynonyms(normalized, language) {
+  const phrases = [...(PHRASE_SYNONYMS[language] || [])].sort((a, b) => b[0].length - a[0].length);
+  return phrases.reduce((value, [phrase, replacement]) => {
+    const pattern = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, "g");
+    return value.replace(pattern, replacement);
+  }, normalized);
 }
 
 export function normalizeSearchQuery(value, language = "en") {
