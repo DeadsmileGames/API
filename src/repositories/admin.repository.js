@@ -243,7 +243,7 @@ export async function updateGame(
     releaseDate,
     heroImage,
     coverImage,
-  logoImage,
+    logoImage,
     purchaseUrl,
     downloadUrl,
     itchGameId,
