@@ -25,6 +25,7 @@ import { verifyTotpLogin } from "../services/totp.service.js";
 
 import { AppError } from "../utils/AppError.js";
 import { recordLegalAcceptance } from "../repositories/users.repository.js";
+import { issueLauncherAuthCode, consumeLauncherAuthCode } from "../repositories/launcher-auth.repository.js";
 
 const TWO_FACTOR_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const TWO_FACTOR_MAX_ATTEMPTS = 5;
@@ -126,6 +127,35 @@ export const login = asyncHandler(async (req, res) =>
 export const launcherLogin = asyncHandler(async (req, res) =>
   performLogin(req, res, { requireRecaptcha: false }),
 );
+
+export const authorizeLauncher = asyncHandler(async (req, res) => {
+  const code = await issueLauncherAuthCode({
+    userId: req.auth.userId,
+    state: req.body.state,
+    codeChallenge: req.body.codeChallenge,
+  });
+  const callbackUrl = "deadsmile://auth/callback?code=" +
+    encodeURIComponent(code) + "&state=" + encodeURIComponent(req.body.state);
+  return sendSuccess(res, { callbackUrl });
+});
+
+export const exchangeLauncher = asyncHandler(async (req, res) => {
+  const authorization = await consumeLauncherAuthCode({
+    code: req.body.code,
+    state: req.body.state,
+    codeVerifier: req.body.codeVerifier,
+  });
+  if (!authorization) throw new AppError(401, "UNAUTHENTICATED");
+
+  const account = await getAccount(authorization.user_id);
+  if (!account) throw new AppError(401, "UNAUTHENTICATED");
+
+  await regenerateSession(req);
+  req.session.userId = account.id;
+  req.session.role = account.role;
+  attachDeviceSession(req);
+  return sendSuccess(res, account);
+});
 
 export const logout = asyncHandler(async (req, res) => {
   await destroySession(req);
