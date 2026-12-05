@@ -129,6 +129,9 @@ export const launcherLogin = asyncHandler(async (req, res) =>
 );
 
 export const authorizeLauncher = asyncHandler(async (req, res) => {
+  if (req.session?.device?.isWebsite !== true) {
+    throw new AppError(403, "FORBIDDEN");
+  }
   const code = await issueLauncherAuthCode({
     userId: req.auth.userId,
     state: req.body.state,
