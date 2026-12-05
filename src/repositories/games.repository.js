@@ -3,7 +3,7 @@ import { query } from "../config/database.js";
 const GAME_SUMMARY_SELECT = `
   SELECT
     g.id, g.title, g.slug, g.short_description,
-    g.status, g.release_date, g.hero_image, g.cover_image,
+    g.status, g.release_date, g.hero_image, g.cover_image, g.logo_image,
     g.preorder_enabled, g.preorder_starts_at, g.preorder_ends_at, g.preorder_age_ratings,
     g.trailer_url, g.featured, g.purchase_url, g.download_url, g.itch_game_id,
     g.access_type, g.itch_url, g.microsoft_product_id, g.microsoft_badge_image,
