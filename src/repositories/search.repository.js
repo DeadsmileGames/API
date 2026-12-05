@@ -68,6 +68,9 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
           g.title,
           g.short_description,
           g.description,
+          g.status,
+          g.access_type,
+          COALESCE(to_char(g.release_date, 'YYYY-MM-DD'), ''),
           (
             SELECT string_agg(gn.name, ' ')
             FROM game_genres gg
@@ -146,7 +149,7 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
           CASE
             WHEN type = 'video' AND EXISTS (
               SELECT 1 FROM unnest(query_variants.terms) AS token(term)
-              WHERE term IN ('trailer', 'trailers', 'video', 'videos', 'watch', 'watching', 'view', 'viewing')
+              WHERE term IN ('trailer', 'trailers', 'video', 'videos', 'watch', 'watching', 'view', 'viewing', 'soundtrack', 'soundtracks', 'music')
             ) THEN 0
             WHEN type = 'game' AND EXISTS (
               SELECT 1 FROM unnest(query_variants.terms) AS token(term)
@@ -178,7 +181,7 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
              )
              OR (
                type = 'video'
-               AND term IN ('trailer', 'trailers', 'video', 'videos', 'watch', 'watching', 'view', 'viewing')
+               AND term IN ('trailer', 'trailers', 'video', 'videos', 'watch', 'watching', 'view', 'viewing', 'soundtrack', 'soundtracks', 'music')
              )
              OR (type = 'game' AND term IN ('game', 'games'))
              OR (type = 'news' AND term IN ('news', 'article', 'articles'))
