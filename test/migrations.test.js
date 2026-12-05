@@ -71,18 +71,6 @@ test("existing database migrates without changing historical checksums or losing
     assert.equal(
       (
         await db.query(
-          "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'games' AND column_name = 'logo_image') AS present",
-        )
-      ).rows[0].present,
-      true,
-    );
-    assert.equal(
-      (await db.query("SELECT logo_image FROM games WHERE slug = 'free'")).rows[0].logo_image,
-      null,
-    );
-    assert.equal(
-      (
-        await db.query(
           "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'push_subscriptions' AND column_name = 'locale') AS present",
         )
       ).rows[0].present,

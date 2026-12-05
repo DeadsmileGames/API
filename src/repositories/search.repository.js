@@ -57,7 +57,6 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
         g.slug,
         COALESCE(g.short_description, '') AS description,
         g.cover_image AS image,
-        g.logo_image AS logo_image,
         g.status::text AS status,
         NULL::timestamptz AS published_at,
         NULL::text AS thumbnail,
@@ -93,7 +92,6 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
         n.slug,
         COALESCE(n.excerpt, '') AS description,
         n.image AS image,
-        NULL::text AS logo_image,
         NULL::text AS status,
         n.published_at::timestamptz AS published_at,
         NULL::text AS thumbnail,
@@ -112,7 +110,6 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
         NULL::text AS slug,
         ''::text AS description,
         COALESCE(v.thumbnail_pt_br, v.thumbnail_en, v.thumbnail_es, v.thumbnail) AS image,
-        NULL::text AS logo_image,
         NULL::text AS status,
         v.published_at::timestamptz AS published_at,
         v.thumbnail::text AS thumbnail,
@@ -206,7 +203,7 @@ export async function searchSite({ q, page, limit, language = "en", queryVariant
   const dataResult = await query(
     `${candidates}
      SELECT
-       type, id, title, slug, description, image, logo_image, status, published_at,
+       type, id, title, slug, description, image, status, published_at,
        thumbnail, thumbnail_en, thumbnail_pt_br, thumbnail_es,
        (COUNT(*) OVER())::int AS total
      FROM scored

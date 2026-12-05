@@ -330,7 +330,7 @@ export async function statusSnapshot() {
 export async function publicActivity(userId) {
   const { rows } = await query(
     `SELECT a.total_ms, a.sessions, a.last_played_at,
-            g.id, g.title, g.slug, g.cover_image, g.hero_image, g.logo_image, g.purchase_url,
+            g.id, g.title, g.slug, g.cover_image, g.hero_image, g.purchase_url,
             COALESCE(json_agg(json_build_object(
               'url', s.url, 'position', s.position
             ) ORDER BY s.position) FILTER (WHERE s.id IS NOT NULL), '[]') AS screenshots
@@ -346,7 +346,7 @@ export async function publicActivity(userId) {
           AND u.share_game_activity
       )
      GROUP BY a.user_id, a.total_ms, a.sessions, a.last_played_at,
-              g.id, g.title, g.slug, g.cover_image, g.hero_image, g.logo_image, g.purchase_url
+              g.id, g.title, g.slug, g.cover_image, g.hero_image, g.purchase_url
      ORDER BY a.last_played_at DESC LIMIT 8`,
     [userId],
   );

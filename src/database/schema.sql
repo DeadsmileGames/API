@@ -145,7 +145,6 @@ CREATE TABLE "games" (
 	"release_date" date,
 	"hero_image" text,
 	"cover_image" text,
-	"logo_image" text,
 	"trailer_url" text,
 	"featured" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
