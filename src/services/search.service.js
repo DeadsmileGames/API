@@ -1,5 +1,5 @@
 import { searchSite } from "../repositories/search.repository.js";
-import { expandSearchQueries } from "./searchTranslation.service.js";
+import { expandSearchQueries } from "./searchQueryExpansion.service.js";
 
 function toClientResult(row) {
   const item = {
