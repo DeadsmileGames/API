@@ -2,7 +2,7 @@ import { env } from "../config/env.js";
 import { randomUUID } from "node:crypto";
 
 function detectPlatform(userAgent) {
-  if (/android/i.test(userAgent)) return "Android";
+  if (/android/i.test(userAgent) || /^DeadsmileGamesCompanion\//i.test(userAgent)) return "Android";
   if (/iphone|ipad|ipod/i.test(userAgent)) return "iOS";
   if (/windows/i.test(userAgent) || /^Deadsmile-Games-Launcher\//i.test(userAgent)) return "Windows";
   if (/macintosh|mac os/i.test(userAgent)) return "macOS";
