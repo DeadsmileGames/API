@@ -274,7 +274,7 @@ test("Companion sessions are identified without changing browser or Windows Laun
   };
   attachDeviceSession(launcher);
   assert.equal(launcher.session.device.client, "launcher");
-  assert.equal(launcher.session.device.platform, "Outro dispositivo");
+  assert.equal(launcher.session.device.platform, "Windows");
 
   const website = {
     get: (name) => ({
