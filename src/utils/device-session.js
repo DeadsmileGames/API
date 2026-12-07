@@ -22,11 +22,12 @@ export function attachDeviceSession(req) {
   }
 
   const isLauncher = origin === "deadsmile-app://launcher" || /^Deadsmile-Games-Launcher\//i.test(userAgent);
+  const isCompanion = /^DeadsmileGamesCompanion\//i.test(userAgent);
   const isWebsite = env.frontendOrigins.includes(origin) || env.frontendOrigins.includes(refererOrigin);
 
   req.session.device = {
     id: randomUUID(),
-    client: isLauncher ? "launcher" : isWebsite ? "browser" : "other",
+    client: isCompanion ? "companion" : isLauncher ? "launcher" : isWebsite ? "browser" : "other",
     isWebsite,
     platform: detectPlatform(userAgent),
     createdAt: new Date().toISOString(),
