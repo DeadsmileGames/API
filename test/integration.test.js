@@ -39,6 +39,7 @@ process.env.BREVO_API_KEY = "integration-test-brevo-key";
 process.env.RECAPTCHA_SECRET_KEY = "integration-test-recaptcha-secret";
 process.env.BREVO_SENDER_EMAIL = "noreply@example.test";
 process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
+const { attachDeviceSession } = await import("../src/utils/device-session.js");
 const { pool } = await import("../src/config/database.js");
 const { hashPassword } = await import("../src/utils/password.js");
 const { encryptToken } = await import("../src/utils/tokenCipher.js");
@@ -251,6 +252,41 @@ test("Express 5 handles CORS preflight on API and root paths", async () => {
     assert.match(response.headers.get("access-control-allow-methods") || "", /POST/);
     assert.match(response.headers.get("access-control-allow-headers") || "", /x-csrf-token/i);
   }
+});
+
+test("Companion sessions are identified without changing browser or Windows Launcher sessions", () => {
+  const companion = {
+    get: (name) => name.toLowerCase() === "user-agent"
+      ? "DeadsmileGamesCompanion/1.1.2"
+      : null,
+    session: {},
+  };
+  attachDeviceSession(companion);
+  assert.equal(companion.session.device.client, "companion");
+  assert.equal(companion.session.device.isWebsite, false);
+  assert.equal(companion.session.device.platform, "Android");
+
+  const launcher = {
+    get: (name) => name.toLowerCase() === "user-agent"
+      ? "Deadsmile-Games-Launcher/1.0.7"
+      : null,
+    session: {},
+  };
+  attachDeviceSession(launcher);
+  assert.equal(launcher.session.device.client, "launcher");
+  assert.equal(launcher.session.device.platform, "Windows");
+
+  const website = {
+    get: (name) => ({
+      origin: "https://deadsmilegames.onrender.com",
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    })[name.toLowerCase()] ?? null,
+    session: {},
+  };
+  attachDeviceSession(website);
+  assert.equal(website.session.device.client, "browser");
+  assert.equal(website.session.device.isWebsite, true);
+  assert.equal(website.session.device.platform, "Windows");
 });
 
 test("Windows launcher login uses an HttpOnly server session cookie", async () => {
