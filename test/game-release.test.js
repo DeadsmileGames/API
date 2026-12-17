@@ -3,26 +3,26 @@ import assert from "node:assert/strict";
 import { getEffectiveGameStatus, hasReleaseDateArrived, isGameDownloadUnlocked } from "../src/utils/gameRelease.js";
 import { toClientGame } from "../src/utils/clientGame.js";
 
-test("a game stays in development until midnight in Sao Paulo on its release date", () => {
+test("a game stays in development until noon in Sao Paulo on its release date", () => {
   assert.equal(
-    hasReleaseDateArrived("2026-10-16", new Date("2026-10-16T02:59:59.000Z")),
+    hasReleaseDateArrived("2026-10-16", new Date("2026-10-16T14:59:59.000Z")),
     false,
   );
   assert.equal(
-    hasReleaseDateArrived("2026-10-16", new Date("2026-10-16T03:00:00.000Z")),
+    hasReleaseDateArrived("2026-10-16", new Date("2026-10-16T15:00:00.000Z")),
     true,
   );
 });
 
-test("an in-development game becomes released automatically on its release date", () => {
+test("an in-development game becomes released automatically at noon on its release date", () => {
   const game = { status: "in_development", release_date: "2026-10-16" };
 
   assert.equal(
-    getEffectiveGameStatus(game, new Date("2026-10-16T02:59:59.000Z")),
+    getEffectiveGameStatus(game, new Date("2026-10-16T14:59:59.000Z")),
     "in_development",
   );
   assert.equal(
-    getEffectiveGameStatus(game, new Date("2026-10-16T03:00:00.000Z")),
+    getEffectiveGameStatus(game, new Date("2026-10-16T15:00:00.000Z")),
     "released",
   );
 });
@@ -31,7 +31,7 @@ test("announced games are not auto-released, and missing dates do not change sta
   assert.equal(
     getEffectiveGameStatus(
       { status: "announced", release_date: "2020-01-01" },
-      new Date("2026-10-16T03:00:00.000Z"),
+      new Date("2026-10-16T15:00:00.000Z"),
     ),
     "announced",
   );
@@ -41,7 +41,7 @@ test("announced games are not auto-released, and missing dates do not change sta
   );
 });
 
-test("a scheduled game becomes launchable through the public game response once its date arrives", () => {
+test("a scheduled game becomes launchable through the public game response once noon arrives", () => {
   const game = toClientGame({
     id: "00000000-0000-4000-8000-000000000001",
     title: "Scheduled",
@@ -60,7 +60,6 @@ test("a scheduled game becomes launchable through the public game response once 
   assert.equal(game.launcherAvailable, true);
 });
 
-
 test("the end of pre-registration never unlocks game downloads before launch", () => {
   const game = {
     status: "in_development",
@@ -70,11 +69,11 @@ test("the end of pre-registration never unlocks game downloads before launch", (
   };
 
   assert.equal(
-    isGameDownloadUnlocked(game, new Date("2026-10-18T12:00:00.000Z")),
+    isGameDownloadUnlocked(game, new Date("2026-10-20T14:59:59.000Z")),
     false,
   );
   assert.equal(
-    isGameDownloadUnlocked(game, new Date("2026-10-20T03:00:00.000Z")),
+    isGameDownloadUnlocked(game, new Date("2026-10-20T15:00:00.000Z")),
     true,
   );
 });
