@@ -14,6 +14,26 @@ test("a game stays in development until noon in Sao Paulo on its release date", 
   );
 });
 
+test("PostgreSQL DATE values represented as UTC Date objects keep their calendar day", () => {
+  const releaseDate = new Date("2026-10-16T00:00:00.000Z");
+
+  assert.equal(
+    hasReleaseDateArrived(releaseDate, new Date("2026-10-16T14:59:59.000Z")),
+    false,
+  );
+  assert.equal(
+    hasReleaseDateArrived(releaseDate, new Date("2026-10-16T15:00:00.000Z")),
+    true,
+  );
+  assert.equal(
+    getEffectiveGameStatus(
+      { status: "in_development", release_date: releaseDate },
+      new Date("2026-10-16T14:59:59.000Z"),
+    ),
+    "in_development",
+  );
+});
+
 test("an in-development game becomes released automatically at noon on its release date", () => {
   const game = { status: "in_development", release_date: "2026-10-16" };
 
