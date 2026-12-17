@@ -37,15 +37,16 @@ export async function listGames({ page, limit, featured, genre, platform, status
   if (status) {
     params.push(status);
     const statusPlaceholder = "$" + params.length;
-    const releaseDateInStudioTimeZone = "(CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date";
+    const releaseInstantInStudioTimeZone =
+      "((g.release_date + TIME '12:00') AT TIME ZONE 'America/Sao_Paulo')";
 
     if (status === "released") {
       conditions.push(
-        "(g.status = " + statusPlaceholder + " OR (g.status = 'in_development' AND g.release_date <= " + releaseDateInStudioTimeZone + "))",
+        "(g.status = " + statusPlaceholder + " OR (g.status = 'in_development' AND g.release_date IS NOT NULL AND " + releaseInstantInStudioTimeZone + " <= CURRENT_TIMESTAMP))",
       );
     } else if (status === "in_development") {
       conditions.push(
-        "(g.status = " + statusPlaceholder + " AND (g.release_date IS NULL OR g.release_date > " + releaseDateInStudioTimeZone + "))",
+        "(g.status = " + statusPlaceholder + " AND (g.release_date IS NULL OR " + releaseInstantInStudioTimeZone + " > CURRENT_TIMESTAMP))",
       );
     } else {
       conditions.push("g.status = " + statusPlaceholder);
