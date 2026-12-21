@@ -1645,26 +1645,24 @@ test("live tickets are tied to an active session and anonymous clients do not ho
   const instrumentListenerClient = (connection) => {
     if (instrumentedClients.has(connection)) return;
     instrumentedClients.add(connection);
-    let listening = false;
     const originalQuery = connection.query.bind(connection);
     connection.query = (statement, ...args) => {
       const sql = typeof statement === "string" ? statement : statement?.text;
-      if (/^\s*LISTEN\s+deadsmile_realtime\b/i.test(sql || "") && !listening) {
-        listening = true;
+      if (/^\s*LISTEN\s+deadsmile_realtime\b/i.test(sql || "")) {
+        connection.__deadsmileRealtimeListener = true;
         listenerConnections += 1;
       }
       return originalQuery(statement, ...args);
     };
-    const originalRelease = connection.release.bind(connection);
-    connection.release = (...releaseArgs) => {
-      if (listening) {
-        listening = false;
-        listenerReleases += 1;
-      }
-      return originalRelease(...releaseArgs);
-    };
+  };
+  const countListenerRelease = (_error, connection) => {
+    if (connection?.__deadsmileRealtimeListener) {
+      connection.__deadsmileRealtimeListener = false;
+      listenerReleases += 1;
+    }
   };
   realtimePool.on("acquire", instrumentListenerClient);
+  realtimePool.on("release", countListenerRelease);
 
   const id = "00000000-0000-4000-8000-000000000093";
   let anonymousSocket;
@@ -1814,6 +1812,7 @@ test("live tickets are tied to an active session and anonymous clients do not ho
     websocket?.terminate();
     reused?.terminate();
     realtimePool.off("acquire", instrumentListenerClient);
+    realtimePool.off("release", countListenerRelease);
     await pool.query("DELETE FROM users WHERE id=$1", [id]);
   }
 });
