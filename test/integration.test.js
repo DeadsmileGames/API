@@ -1649,7 +1649,7 @@ test("live tickets are tied to an active session and anonymous clients do not ho
     const originalQuery = connection.query.bind(connection);
     connection.query = (statement, ...args) => {
       const sql = typeof statement === "string" ? statement : statement?.text;
-      if (/^\\s*LISTEN\\s+deadsmile_realtime\\b/i.test(sql || "") && !listening) {
+      if (/^\s*LISTEN\s+deadsmile_realtime\b/i.test(sql || "") && !listening) {
         listening = true;
         listenerConnections += 1;
       }
