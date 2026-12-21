@@ -23,6 +23,14 @@ services:
         generateValue: true
       - key: DATA_ENCRYPTION_KEY
         sync: false
+      - key: RECAPTCHA_SECRET_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: Deadsmile Games
       - key: FRONTEND_URL
         value: https://deadsmilegames.onrender.com
       - key: BACKEND_URL
