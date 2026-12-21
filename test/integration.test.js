@@ -1748,17 +1748,18 @@ test("live tickets are tied to an active session and anonymous clients do not ho
       "Authenticated WebSocket did not establish its PostgreSQL listener",
     );
 
+    const privateEventPromise = waitForMessage(
+      websocket,
+      (event) => event.id === 90001,
+      "Authenticated client did not receive its private event",
+    );
     await signalRealtimeEvent({
       id: 90001,
       event_type: "wishlist.updated",
       audience_user_id: id,
       payload: { gameId: freeId, inWishlist: true },
     });
-    const privateEvent = await waitForMessage(
-      websocket,
-      (event) => event.id === 90001,
-      "Authenticated client did not receive its private event",
-    );
+    const privateEvent = await privateEventPromise;
     assert.equal(privateEvent.id, 90001);
 
     await pool.query("DELETE FROM user_sessions WHERE sid=$1", [identity.sessionId]);
@@ -1776,16 +1777,17 @@ test("live tickets are tied to an active session and anonymous clients do not ho
     );
     assert.equal(listenerConnections, 1);
 
+    const publicEventPromise = waitForMessage(
+      anonymousSocket,
+      (event) => event.id === 90003,
+      "Anonymous client stopped receiving local public realtime events",
+    );
     await signalRealtimeEvent({
       id: 90003,
       event_type: "news.published",
       payload: { title: "Public event" },
     });
-    const publicEvent = await waitForMessage(
-      anonymousSocket,
-      (event) => event.id === 90003,
-      "Anonymous client stopped receiving local public realtime events",
-    );
+    const publicEvent = await publicEventPromise;
     assert.equal(publicEvent.id, 90003);
     assert.equal(listenerConnections, 1, "public events must not reopen a PostgreSQL listener");
 
