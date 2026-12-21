@@ -15,6 +15,10 @@ function signature(value) {
   return crypto.createHmac("sha256", env.sessionSecret).update(value).digest("base64url");
 }
 
+function hasAuthenticatedClients() {
+  return [...clients].some((ws) => Boolean(ws.userId));
+}
+
 export function createLiveTicket(userId, sessionId) {
   const encoded = Buffer.from(
     JSON.stringify({ userId, sessionId, expiresAt: Date.now() + 60_000 }),
@@ -122,7 +126,7 @@ function clearListener() {
 }
 
 function scheduleListenerRetry() {
-  if (!clients.size || retryTimer) return;
+  if (!hasAuthenticatedClients() || retryTimer) return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
     ensureListener().catch(() => scheduleListenerRetry());
@@ -131,13 +135,13 @@ function scheduleListenerRetry() {
 }
 
 async function ensureListener() {
-  if (!clients.size || listenerClient) return;
+  if (!hasAuthenticatedClients() || listenerClient) return;
   if (listenerPromise) return listenerPromise;
   listenerPromise = (async () => {
     const client = await realtimePool.connect();
     try {
       await client.query(`LISTEN ${CHANNEL}`);
-      if (!clients.size) {
+      if (!hasAuthenticatedClients()) {
         await client.query(`UNLISTEN ${CHANNEL}`);
         client.release();
         return;
@@ -209,7 +213,7 @@ function stopHeartbeatIfIdle() {
 function removeClient(ws) {
   clients.delete(ws);
   stopHeartbeatIfIdle();
-  if (!clients.size) {
+  if (!hasAuthenticatedClients()) {
     if (retryTimer) {
       clearTimeout(retryTimer);
       retryTimer = null;
@@ -269,7 +273,7 @@ export function attachRealtimeServer(server) {
     ws.isAlive = true;
     clients.add(ws);
     startHeartbeat();
-    ensureListener().catch(() => scheduleListenerRetry());
+    if (ws.userId) ensureListener().catch(() => scheduleListenerRetry());
     send(ws, { type: "connected", authenticated: Boolean(ws.userId) });
     ws.on("pong", () => {
       ws.isAlive = true;

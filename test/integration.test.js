@@ -39,7 +39,7 @@ process.env.BREVO_API_KEY = "integration-test-brevo-key";
 process.env.RECAPTCHA_SECRET_KEY = "integration-test-recaptcha-secret";
 process.env.BREVO_SENDER_EMAIL = "noreply@example.test";
 process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
-const { pool } = await import("../src/config/database.js");
+const { pool, realtimePool } = await import("../src/config/database.js");
 const { hashPassword } = await import("../src/utils/password.js");
 const { encryptToken } = await import("../src/utils/tokenCipher.js");
 const { createApp, default: unusedServer } = await import("../src/app.js");
@@ -1634,77 +1634,188 @@ test("hidden achievements keep their secret content out of the API response unti
   }
 });
 
-test("live tickets are tied to an active session and revoked sessions cannot receive private events or reconnect", async () => {
+test("live tickets are tied to an active session and anonymous clients do not hold PostgreSQL listeners", async () => {
   const { WebSocket } = await import("ws");
   const { attachRealtimeServer, signalRealtimeEvent } = await import("../src/realtime/hub.js");
   attachRealtimeServer(server);
-  const id = "00000000-0000-4000-8000-000000000093";
-  await pool.query("DELETE FROM api_rate_limits WHERE scope IN ('login','integration')");
-  await pool.query(
-    "INSERT INTO users(id,email,username,password_hash,email_verified_at) VALUES($1,$2,$3,$4,now())",
-    [id, "live-test@example.test", "live-test", password],
-  );
-  const account = client();
-  await account.login("live-test");
-  const ticket = (await account.request("/platform/live-ticket")).body.data.ticket;
-  const identity = JSON.parse(Buffer.from(ticket.split(".")[0], "base64url").toString());
-  assert.equal(identity.userId, id);
-  assert.equal(typeof identity.sessionId, "string");
-  const websocket = new WebSocket(
-    base.replace("http:", "ws:") + "/live?ticket=" + encodeURIComponent(ticket),
-    { origin: "https://deadsmilegames.vercel.app" },
-  );
-  const received = [];
-  websocket.on("message", (message) => received.push(JSON.parse(message)));
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("WebSocket connection timeout")), 2000);
-    websocket.once("message", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    websocket.once("error", reject);
-  });
-  assert.equal(received[0].authenticated, true);
-  await signalRealtimeEvent({
-    id: 90001,
-    event_type: "wishlist.updated",
-    audience_user_id: id,
-    payload: { gameId: freeId, inWishlist: true },
-  });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(received.at(-1).id, 90001);
-  await pool.query("DELETE FROM user_sessions WHERE sid=$1", [identity.sessionId]);
-  const closed = new Promise((resolve) => websocket.once("close", resolve));
-  await signalRealtimeEvent({
-    id: 90002,
-    event_type: "wishlist.updated",
-    audience_user_id: id,
-    payload: { gameId: freeId, inWishlist: false },
-  });
-  await closed;
-  assert(!received.some((item) => item.id === 90002));
-  const reused = new WebSocket(
-    base.replace("http:", "ws:") + "/live?ticket=" + encodeURIComponent(ticket),
-    { origin: "https://deadsmilegames.vercel.app" },
-  );
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reused.terminate();
-      reject(new Error("Revoked ticket did not fail"));
-    }, 2000);
-    reused.once("open", () => {
-      clearTimeout(timer);
-      reject(new Error("Revoked ticket connected"));
-    });
-    reused.once("error", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-  reused.terminate();
-  await pool.query("DELETE FROM users WHERE id=$1", [id]);
-});
 
+  let listenerConnections = 0;
+  let listenerReleases = 0;
+  const instrumentedClients = new WeakSet();
+  const instrumentListenerClient = (connection) => {
+    if (instrumentedClients.has(connection)) return;
+    instrumentedClients.add(connection);
+    const originalQuery = connection.query.bind(connection);
+    connection.query = (statement, ...args) => {
+      const sql = typeof statement === "string" ? statement : statement?.text;
+      if (/^\s*LISTEN\s+deadsmile_realtime\b/i.test(sql || "")) {
+        connection.__deadsmileRealtimeListener = true;
+        listenerConnections += 1;
+      }
+      return originalQuery(statement, ...args);
+    };
+  };
+  const countListenerRelease = (_error, connection) => {
+    if (connection?.__deadsmileRealtimeListener) {
+      connection.__deadsmileRealtimeListener = false;
+      listenerReleases += 1;
+    }
+  };
+  realtimePool.on("acquire", instrumentListenerClient);
+  realtimePool.on("release", countListenerRelease);
+
+  const id = "00000000-0000-4000-8000-000000000093";
+  let anonymousSocket;
+  let websocket;
+  let reused;
+  const waitForMessage = (connection, predicate, label) =>
+    new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error(label));
+      }, 2_000);
+      const onMessage = (message) => {
+        let event;
+        try {
+          event = JSON.parse(message);
+        } catch {
+          return;
+        }
+        if (predicate(event)) {
+          cleanup();
+          resolve(event);
+        }
+      };
+      const onError = (error) => {
+        cleanup();
+        reject(error);
+      };
+      const cleanup = () => {
+        clearTimeout(timeout);
+        connection.off("message", onMessage);
+        connection.off("error", onError);
+      };
+      connection.on("message", onMessage);
+      connection.on("error", onError);
+    });
+  const waitFor = async (predicate, label) => {
+    const deadline = Date.now() + 2_000;
+    while (!predicate() && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert(predicate(), label);
+  };
+
+  try {
+    anonymousSocket = new WebSocket(
+      base.replace("http:", "ws:") + "/live",
+      { origin: "https://deadsmilegames.vercel.app" },
+    );
+    const publicConnected = await waitForMessage(
+      anonymousSocket,
+      (event) => event.type === "connected",
+      "Anonymous WebSocket connection timeout",
+    );
+    assert.equal(publicConnected.authenticated, false);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(listenerConnections, 0, "anonymous clients must not open a PostgreSQL LISTEN connection");
+
+    await pool.query("DELETE FROM api_rate_limits WHERE scope IN ('login','integration')");
+    await pool.query(
+      "INSERT INTO users(id,email,username,password_hash,email_verified_at) VALUES($1,$2,$3,$4,now())",
+      [id, "live-test@example.test", "live-test", password],
+    );
+    const account = client();
+    await account.login("live-test");
+    const ticket = (await account.request("/platform/live-ticket")).body.data.ticket;
+    const identity = JSON.parse(Buffer.from(ticket.split(".")[0], "base64url").toString());
+    assert.equal(identity.userId, id);
+    assert.equal(typeof identity.sessionId, "string");
+
+    websocket = new WebSocket(
+      base.replace("http:", "ws:") + "/live?ticket=" + encodeURIComponent(ticket),
+      { origin: "https://deadsmilegames.vercel.app" },
+    );
+    const authenticatedConnected = await waitForMessage(
+      websocket,
+      (event) => event.type === "connected",
+      "Authenticated WebSocket connection timeout",
+    );
+    assert.equal(authenticatedConnected.authenticated, true);
+    await waitFor(
+      () => listenerConnections === 1,
+      "Authenticated WebSocket did not establish its PostgreSQL listener",
+    );
+
+    const privateEventPromise = waitForMessage(
+      websocket,
+      (event) => event.id === 90001,
+      "Authenticated client did not receive its private event",
+    );
+    await signalRealtimeEvent({
+      id: 90001,
+      event_type: "wishlist.updated",
+      audience_user_id: id,
+      payload: { gameId: freeId, inWishlist: true },
+    });
+    const privateEvent = await privateEventPromise;
+    assert.equal(privateEvent.id, 90001);
+
+    await pool.query("DELETE FROM user_sessions WHERE sid=$1", [identity.sessionId]);
+    const closed = new Promise((resolve) => websocket.once("close", resolve));
+    await signalRealtimeEvent({
+      id: 90002,
+      event_type: "wishlist.updated",
+      audience_user_id: id,
+      payload: { gameId: freeId, inWishlist: false },
+    });
+    await closed;
+    await waitFor(
+      () => listenerReleases === 1,
+      "PostgreSQL listener was not released after the last authenticated client disconnected",
+    );
+    assert.equal(listenerConnections, 1);
+
+    const publicEventPromise = waitForMessage(
+      anonymousSocket,
+      (event) => event.id === 90003,
+      "Anonymous client stopped receiving local public realtime events",
+    );
+    await signalRealtimeEvent({
+      id: 90003,
+      event_type: "news.published",
+      payload: { title: "Public event" },
+    });
+    const publicEvent = await publicEventPromise;
+    assert.equal(publicEvent.id, 90003);
+    assert.equal(listenerConnections, 1, "public events must not reopen a PostgreSQL listener");
+
+    reused = new WebSocket(
+      base.replace("http:", "ws:") + "/live?ticket=" + encodeURIComponent(ticket),
+      { origin: "https://deadsmilegames.vercel.app" },
+    );
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reused.terminate();
+        reject(new Error("Revoked ticket did not fail"));
+      }, 2_000);
+      reused.once("open", () => {
+        clearTimeout(timer);
+        reject(new Error("Revoked ticket connected"));
+      });
+      reused.once("error", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  } finally {
+    anonymousSocket?.terminate();
+    websocket?.terminate();
+    reused?.terminate();
+    realtimePool.off("acquire", instrumentListenerClient);
+    realtimePool.off("release", countListenerRelease);
+    await pool.query("DELETE FROM users WHERE id=$1", [id]);
+  }
+});
 
 test("special thanks is public to read, admin-only to mutate, and records the creator", async () => {
   const created = await admin.request("/admin/special-thanks", {
@@ -2441,5 +2552,25 @@ test("registration rollout compatibility is opt-in and never stores partial acce
     );
   } finally {
     process.env.REQUIRE_LEGAL_ACCEPTANCE = "true";
+  }
+});
+
+test("health endpoint reports process liveness without querying PostgreSQL", async () => {
+  const originalQuery = pool.query;
+  pool.query = async () => {
+    throw new Error("health endpoint must not query PostgreSQL");
+  };
+  try {
+    const response = await originalFetch(`${base}/health`, {
+      headers: { Accept: "application/json" },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      status: "ok",
+      service: "Deadsmile Games API",
+      features: { preorders: true },
+    });
+  } finally {
+    pool.query = originalQuery;
   }
 });

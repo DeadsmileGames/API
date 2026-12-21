@@ -135,14 +135,14 @@ export function createApp() {
     legacyHeaders: false,
     skip: () => process.env.NODE_ENV === "test",
     handler: (_req, res) => sendError(res, 429, "RATE_LIMITED"),
-  }), async (_req, res) => {
+  }), (_req, res) => {
+    // This endpoint is a process-liveness check; it must not wake PostgreSQL.
     res.set("Cache-Control", "no-store");
-    try {
-      await pool.query("SELECT 1");
-      res.status(200).json({ status: "ok", service: "Deadsmile Games API", features: { preorders: true } });
-    } catch {
-      res.status(503).json({ status: "unavailable", service: "Deadsmile Games API" });
-    }
+    res.status(200).json({
+      status: "ok",
+      service: "Deadsmile Games API",
+      features: { preorders: true },
+    });
   });
 
   app.get("/api/time", (req, res) => {
